@@ -10,7 +10,8 @@ of squared daily log returns. It has no fitted parameters.
 
 Alternate forecaster: log-HAR on daily/weekly/monthly log realised variance plus
 log VXN squared, weighted least squares, refit on an expanding window at each
-month end. This is the Bekaert-Hoerova / Clements-Preve specification.
+month end. This is the Bekaert-Hoerova / Clements-Preve specification. The
+daily variance proxy is close-to-close, matching the forward target.
 """
 from __future__ import annotations
 
@@ -40,16 +41,11 @@ def realised_var_parkinson(high: pd.Series, low: pd.Series, window: int = C.H) -
 
 
 def daily_var_proxy(panel: pd.DataFrame) -> pd.Series:
-    """Daily variance proxy used by the HAR: Parkinson if OHLC is present and
-    sane, else squared close-to-close return. Annualised."""
-    if {"ndx_high", "ndx_low"} <= set(panel.columns):
-        hl = panel[["ndx_high", "ndx_low"]].dropna()
-        ok = (hl["ndx_high"] >= hl["ndx_low"]) & (hl["ndx_high"] > 0)
-        if ok.mean() > 0.99 and len(hl) > 500:
-            pk = (np.log(hl["ndx_high"] / hl["ndx_low"]) ** 2 / (4 * np.log(2)) * ANN)
-            pk = pk.where(ok).reindex(panel.index)
-            cc = (log_returns(panel["ndx"]) ** 2) * ANN
-            return pk.fillna(cc)
+    """Daily variance proxy used by the HAR: squared close-to-close log return,
+    annualised. (Grid v1 used the Parkinson range where OHLC was available;
+    that proxy omits overnight gaps and sits about 25 per cent below
+    close-to-close variance for the index, so the HAR forecast was biased low
+    against a close-to-close target. Changed in grid v2; see DECISIONS.md.)"""
     return (log_returns(panel["ndx"]) ** 2) * ANN
 
 

@@ -149,7 +149,26 @@ def multiple_testing_report(rets: pd.DataFrame, cash: pd.Series, primary: str) -
     i = cols.index(primary)
     prim = Mx[:, i]
     sk, ku = float(sps_skew(prim)), float(sps_kurt(prim))
+    # Active returns over the plain scaler: the inference that matters for a
+    # long-only overlay, since total-return PSR/DSR mostly measure index beta.
+    bench_mo = rets["bench-plain-scaler"].resample("ME").apply(lambda x: (1 + x).prod() - 1).dropna()
+    bench_mo = bench_mo.reindex(rets[cols].resample("ME").apply(lambda x: (1 + x).prod() - 1).dropna().index).values[-n_months:]
+    A = M - bench_mo[:, None]
+    srs_a = np.nanmean(A, axis=0) / (np.nanstd(A, axis=0, ddof=1) + 1e-12)
+    var_sr_a = float(np.var(srs_a, ddof=1)) if len(srs_a) > 1 else 1.0 / n_months
+    pa = A[:, i]
+    ska, kua = float(sps_skew(pa)), float(sps_kurt(pa))
+    active = dict(
+        primary_active_sharpe_annual=float(srs_a[i] * np.sqrt(12)),
+        best_active_variant=cols[int(np.nanargmax(srs_a))],
+        best_active_sharpe_annual=float(np.nanmax(srs_a) * np.sqrt(12)),
+        expected_max_active_sharpe_annual_N=float(S.expected_max_sharpe(len(cols), max(var_sr_a, 1e-9)) * np.sqrt(12)),
+        psr_active_primary=S.psr(srs_a[i], n_months, ska, kua),
+        dsr_active_primary_N=S.dsr(srs_a[i], n_months, len(cols), max(var_sr_a, 1e-9), ska, kua),
+        min_trl_years_active_primary=(S.min_trl(srs_a[i], ska, kua) / 12) if srs_a[i] > 0 else float("inf"),
+    )
     out = dict(
+        active=active,
         n_variants=len(cols), n_effective=n_eff, n_months=int(n_months),
         primary_sharpe_annual=float(srs[i] * np.sqrt(12)),
         best_variant=cols[int(np.nanargmax(srs))],

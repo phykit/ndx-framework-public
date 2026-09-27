@@ -32,7 +32,7 @@ Sample start 2001-02-02 (first VXN). Evaluation start 2011-01-03 (ten-year minim
 
 **Primary forecaster (`ewma`).** Variance = max(EWMA(λ=0.93), EWMA(λ=0.97)) of squared daily log returns, annualised (Nasdaq's truVol convention). No fitted parameters.
 
-**Alternate forecaster (`har`).** Log-HAR on the 1-, 5- and 22-day means of the daily variance proxy (Parkinson where OHLC is sane, else squared return) plus log VXN², weighted least squares with weights 1/monthly RV, refit at each month end on an expanding window whose targets are fully realised (purged by 21 days), minimum 1,000 observations. The median forecast is used (no convexity adjustment).
+**Alternate forecaster (`har`).** Log-HAR on the 1-, 5- and 22-day means of the daily variance proxy (squared close-to-close return; grid v1 used the Parkinson range where OHLC existed, changed after the first real-data run, see `DECISIONS.md`) plus log VXN², weighted least squares with weights 1/monthly RV, refit at each month end on an expanding window whose targets are fully realised (purged by 21 days), minimum 1,000 observations. The median forecast is used (no convexity adjustment).
 
 **Long-run volatility σ_LR.** Expanding-window realised volatility of NDX, minimum ten years.
 

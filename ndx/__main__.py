@@ -60,12 +60,12 @@ def append_trial_log(table: pd.DataFrame, mt: dict, panel_hash: str) -> None:
     full = table[table.period == "full"].copy()
     full.insert(0, "run_date", dt.date.today().isoformat())
     full.insert(1, "data_hash", panel_hash)
-    full.insert(2, "grid_version", "v1-2026-09-27")
+    full.insert(2, "grid_version", "v2-2026-09-27")
     cols = ["run_date", "data_hash", "grid_version", "variant", "n_days", "ann_return", "ann_vol", "sharpe",
             "max_dd", "es99_daily", "vol_of_vol", "cer_gamma5", "avg_exposure", "turnover_per_year"]
     full = full[[c for c in cols if c in full.columns]]
     old = pd.read_csv(p) if p.exists() else pd.DataFrame()
-    if len(old) and (old["data_hash"] == panel_hash).any() and (old["grid_version"] == "v1-2026-09-27").any():
+    if len(old) and (old["data_hash"] == panel_hash).any() and (old["grid_version"] == "v2-2026-09-27").any():
         return   # same data, same grid: nothing new to log
     pd.concat([old, full], ignore_index=True).to_csv(p, index=False)
 

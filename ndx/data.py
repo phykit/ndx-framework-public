@@ -77,8 +77,18 @@ def _merge_cache(name: str, new: pd.DataFrame) -> pd.DataFrame:
 
 
 # ------------------------------------------------------------------ FRED
+_FRED_CSV_DOWN = False
+
+
 def _fred_csv(series_id: str) -> pd.Series:
-    txt = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}")
+    global _FRED_CSV_DOWN
+    if _FRED_CSV_DOWN:
+        raise RuntimeError("fredgraph.csv unreachable earlier in this run; skipped")
+    try:
+        txt = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}", tries=2, timeout=20)
+    except Exception:
+        _FRED_CSV_DOWN = True
+        raise
     df = pd.read_csv(io.StringIO(txt))
     df.columns = ["date", "value"]
     return pd.Series(pd.to_numeric(df["value"], errors="coerce").values,

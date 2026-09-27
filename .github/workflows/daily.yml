@@ -34,6 +34,8 @@ jobs:
       - name: Run pipeline
         id: run
         continue-on-error: true
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python -m ndx run --nav "${{ github.event.inputs.nav_gbp || '150000' }}"
       - name: Commit data, state and reports
         run: |

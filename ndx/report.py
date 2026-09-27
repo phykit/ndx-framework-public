@@ -117,6 +117,13 @@ def write_backtest(table: pd.DataFrame, comp: dict, mt: dict, fq: pd.DataFrame, 
           f"{_f(mt['expected_max_sharpe_annual_Neff'])} at N={mt['n_effective']}",
           f"- PSR (primary vs 0): {_f(mt['psr_primary'], 3)}; DSR at N: {_f(mt['dsr_primary_N'], 3)}; DSR at N_eff: {_f(mt['dsr_primary_Neff'], 3)}",
           f"- MinTRL to reject zero skill at 95%: {_f(mt['min_trl_years_primary'], 1)} years",
+          "", "Total-return PSR/DSR above mostly measure index beta. The inference that matters is on the "
+          "**active return over the plain scaler**:",
+          f"- Primary active Sharpe {_f(mt['active']['primary_active_sharpe_annual'])}; best active variant "
+          f"`{mt['active']['best_active_variant']}` at {_f(mt['active']['best_active_sharpe_annual'])}; "
+          f"expected max active Sharpe from noise {_f(mt['active']['expected_max_active_sharpe_annual_N'])} at N={mt['n_variants']}",
+          f"- Active PSR {_f(mt['active']['psr_active_primary'], 3)}; active DSR {_f(mt['active']['dsr_active_primary_N'], 3)}; "
+          f"MinTRL for the active return {_f(mt['active']['min_trl_years_active_primary'], 1)} years",
           f"- CSCV: PBO {_f(mt['cscv']['pbo'], 3)} over {mt['cscv']['n_splits']} splits; degradation slope {_f(mt['cscv']['degradation_slope'], 2)}; "
           f"P(OOS<0) {_f(mt['cscv']['p_oos_below_zero'], 3)}", "",
           "Sharpe is reported, not used as the pass criterion: on this sample the best of 16 noise variants would show a Sharpe "

@@ -4,12 +4,12 @@
 |---|---|---|---|
 | bxn | cboe | 4278 | 2026-09-25 |
 | bxnt | cboe | 7979 | 2026-09-25 |
-| legb_chains | dolthub | 132 | 2026-08-24 |
+| legb_chains_spy | dolthub | 762 | 2026-08-24 |
 | ndx | fred-api | 10264 | 2026-09-25 |
 | ndx_ohlc | yahoo | 9251 | 2026-09-25 |
 | put | cboe | 4971 | 2026-09-25 |
-| qqq | yahoo | 6930 | 2026-09-25 |
 | spx | yahoo | 9251 | 2026-09-25 |
+| spy | yahoo | 8472 | 2026-09-25 |
 | tbill | fred-api | 18174 | 2026-09-24 |
 | vix | fred-api | 9279 | 2026-09-22 |
 | vix3m | fred-api | 4729 | 2026-09-22 |

@@ -37,6 +37,8 @@ MAX_SPREAD = 0.08
 COMMISSION = 0.65          # per contract per side
 CHAIN_CACHE = "legb_chains_spy_v2"
 ENTRY_SLACK_DAYS = 4       # the database is a sampled snapshot; use the first date on or after entry
+FETCH_BUDGET_S = 900       # per run; remaining entries are fetched on later runs
+MAX_CONSECUTIVE_FAILURES = 6
 VARIANTS = ("B-const", "B-har", "B-vxn", "B-rv", "B-switch")
 PRIMARY_B = "B-har"
 
@@ -64,7 +66,7 @@ def first_trading_after(d: pd.Timestamp, cal: pd.DatetimeIndex) -> pd.Timestamp 
 # ------------------------------------------------------------------ chains
 def _dolt(sql: str) -> pd.DataFrame:
     url = f"{DOLT}?q={urllib.parse.quote(sql)}"
-    txt = D._get(url, tries=2, timeout=45)
+    txt = D._get(url, tries=2, timeout=75)
     js = json.loads(txt)
     if js.get("query_execution_status") not in ("Success", "RowLimit"):
         raise RuntimeError(f"DoltHub: {js.get('query_execution_message', js)}")
@@ -127,18 +129,25 @@ def load_chains(entries: list[pd.Timestamp], offline: bool) -> pd.DataFrame:
         have = set()
     fetched = []
     if not offline:
+        import time as _t
+        t0, failures = _t.time(), 0
         for e in entries:
             if e in have:
                 continue
+            if _t.time() - t0 > FETCH_BUDGET_S or failures >= MAX_CONSECUTIVE_FAILURES:
+                log.warning("DoltHub fetch budget reached; remaining entries deferred to the next run")
+                break
             try:
                 df = fetch_puts(e)
+                failures = 0
                 if df.empty:
                     df = pd.DataFrame([dict(entry_key=e, date=e, expiration=pd.NaT, strike=np.nan, bid=np.nan,
                                             ask=np.nan, vol=np.nan, delta=np.nan)])
                 fetched.append(df[cols])
             except Exception as ex:  # noqa: BLE001
+                failures += 1
                 log.warning("DoltHub %s failed: %s", e.date(), ex)
-                break
+                continue
     if fetched:
         cache = pd.concat([cache] + fetched, ignore_index=True)
         cache = cache.drop_duplicates(subset=["entry_key", "date", "expiration", "strike"], keep="last")

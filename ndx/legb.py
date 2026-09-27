@@ -35,7 +35,7 @@ OTM_FALLBACK = 0.07
 MIN_DTE, MAX_DTE = 25, 35
 MAX_SPREAD = 0.08
 COMMISSION = 0.65          # per contract per side
-CHAIN_CACHE = "legb_chains_spy_v2"
+CHAIN_CACHE = "legb_chains_spy_v3"
 ENTRY_SLACK_DAYS = 4       # the database is a sampled snapshot; use the first date on or after entry
 FETCH_BUDGET_S = 900       # per run; remaining entries are fetched on later runs
 MAX_CONSECUTIVE_FAILURES = 6
@@ -66,7 +66,7 @@ def first_trading_after(d: pd.Timestamp, cal: pd.DatetimeIndex) -> pd.Timestamp 
 # ------------------------------------------------------------------ chains
 def _dolt(sql: str) -> pd.DataFrame:
     url = f"{DOLT}?q={urllib.parse.quote(sql)}"
-    txt = D._get(url, tries=2, timeout=75)
+    txt = D._get(url, tries=1, timeout=40)
     js = json.loads(txt)
     if js.get("query_execution_status") not in ("Success", "RowLimit"):
         raise RuntimeError(f"DoltHub: {js.get('query_execution_message', js)}")
@@ -98,21 +98,30 @@ def diagnostics(sample_date: pd.Timestamp) -> dict:
 
 def fetch_puts(entry: pd.Timestamp) -> pd.DataFrame:
     """All SPY put rows on the first database date on or after `entry` (within
-    ENTRY_SLACK_DAYS) with expirations 25 to 35 calendar days after that date."""
-    d0, d1 = entry.date(), (entry + pd.Timedelta(days=ENTRY_SLACK_DAYS)).date()
-    e0, e1 = (entry + pd.Timedelta(days=MIN_DTE)).date(), (entry + pd.Timedelta(days=MAX_DTE + ENTRY_SLACK_DAYS)).date()
-    sql = (f"SELECT `date`, expiration, strike, bid, ask, vol, delta FROM option_chain "
-           f"WHERE act_symbol = '{SYMBOL}' AND `date` BETWEEN '{d0}' AND '{d1}' "
-           f"AND expiration BETWEEN '{e0}' AND '{e1}' AND LOWER(call_put) = 'put' LIMIT 2000")
-    df = _dolt(sql)
-    if df.empty:
+    ENTRY_SLACK_DAYS). Exact-date queries only: the database's primary key
+    leads with `date`, and range predicates on it time out on the public API.
+    Expirations are filtered client-side."""
+    import time as _t
+    for k in range(ENTRY_SLACK_DAYS + 1):
+        d = (entry + pd.Timedelta(days=k)).date()
+        sql = (f"SELECT `date`, expiration, strike, bid, ask, vol, delta FROM option_chain "
+               f"WHERE act_symbol = '{SYMBOL}' AND `date` = '{d}' AND call_put = 'Put' LIMIT 2000")
+        df = _dolt(sql)
+        _t.sleep(0.5)
+        if df.empty:
+            continue
+        for c in ("strike", "bid", "ask", "vol", "delta"):
+            df[c] = pd.to_numeric(df[c], errors="coerce")
+        df["date"] = pd.to_datetime(df["date"])
+        df["expiration"] = pd.to_datetime(df["expiration"])
+        df["entry_key"] = entry
+        dte = (df["expiration"] - df["date"]).dt.days
+        df = df[(dte >= MIN_DTE) & (dte <= MAX_DTE)]
+        if df.empty:
+            # snapshot exists but no expiration in the window: record as empty for this entry
+            return pd.DataFrame(columns=["entry_key", "date", "expiration", "strike", "bid", "ask", "vol", "delta"])
         return df
-    for c in ("strike", "bid", "ask", "vol", "delta"):
-        df[c] = pd.to_numeric(df[c], errors="coerce")
-    df["date"] = pd.to_datetime(df["date"])
-    df["expiration"] = pd.to_datetime(df["expiration"])
-    df["entry_key"] = entry
-    return df
+    return pd.DataFrame(columns=["entry_key", "date", "expiration", "strike", "bid", "ask", "vol", "delta"])
 
 
 def load_chains(entries: list[pd.Timestamp], offline: bool) -> pd.DataFrame:

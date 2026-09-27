@@ -30,7 +30,7 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: pytest -q -x
+      - run: python -m pytest -q -x
       - name: Run pipeline
         id: run
         continue-on-error: true

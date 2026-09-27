@@ -1,6 +1,6 @@
 # Leg A target position: 2026-09-25
 
-NDX 30,608; VXN 20.9; trailing 21d RV 16.1%; EWMA forecast 19.4%; HAR forecast 12.9%; long-run vol 24.9%.
+NDX 30,608; VXN 20.9; trailing 21d RV 16.1%; EWMA forecast 19.4%; HAR forecast 17.2%; long-run vol 24.9%.
 
 State: **normal (full exposure)**  
 Registered weight (primary rule): **1.000** (plain scaler would be 1.000; one month ago 1.000)  

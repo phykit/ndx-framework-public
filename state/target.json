@@ -8,7 +8,7 @@
  "sigma_lr": 0.25274255798678047,
  "state_high": false,
  "weight": 1.0,
- "weight_plain": 1.0,
+ "weight_grid_primary": 1.0,
  "nav_gbp": 150000.0,
  "contracts": 3,
  "target_contracts": 3.185428185256662,

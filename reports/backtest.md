@@ -1,8 +1,8 @@
-# Leg A backtest
+# Leg A backtest (registration 1 grid, now sensitivity analysis; history is in-sample for the live rule)
 
-Sample 2011-01-03 onward on the Nasdaq-100 price index; cash earns the 3-month bill; cost 1.0 bp per unit turnover plus 2.0 bp/yr roll. Primary variant `ewma-band-proportional-full`. Benchmarks: plain 1/σ scaler on trailing 21-day RV with the same cap, and buy-and-hold.
+Sample 2011-01-03 onward on the Nasdaq-100 price index; cash earns the 3-month bill; cost 1.0 bp per unit turnover plus 2.0 bp/yr roll. Registration-1 primary `ewma-band-proportional-full` (failed criterion 1 on 2026-09-27; see DECISIONS.md). The live rule since registration 2 is `bench-plain-scaler`; buy-and-hold is its benchmark.
 
-## Pass criteria (registered): primary vs plain scaler, full sample
+## Registration-1 pass criteria: grid primary vs plain scaler, full sample (recorded; superseded)
 
 - maxdd_better_than_plain_scaler: **False**
 - es99_better_than_plain_scaler: **True**

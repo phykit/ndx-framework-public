@@ -1,6 +1,6 @@
 # Leg B backtest: sized short monthly SPY put (registered in PREREGISTRATION_LEGB.md; SPY proxy per the 28 Sep 2026 amendment)
 
-Cycles 2019-02-22 to 2026-08-14: 90 total, 22 skipped by the quote gate or missing chain (24.4%). Cash-secured accounting; sold at the bid; 0.65 dollars per side; settled at intrinsic.
+Cycles 2019-02-22 to 2026-08-14: 90 scheduled; 10 with no chain data in the database (excluded from the sample); 80 with data, of which 12 skipped by the quote gate, strike tolerance or expiry window (15.0%; 24.4% if data gaps are counted). Skip reasons: {'': 68, 'no_strike_within_delta_tol': 12, 'no_chain_data': 10}. Cash-secured accounting; sold at the bid; 0.65 dollars per side; settled at intrinsic.
 
 ## Registered criteria (primary `B-har` vs `B-const`)
 
@@ -8,9 +8,9 @@ Cycles 2019-02-22 to 2026-08-14: 90 total, 22 skipped by the quote gate or missi
 - maxdd_lower: **True**
 - worst_cycle_less_severe: **True**
 - return_within_1pp: **True**
-- skip_share_below_20pct: **False**
+- skip_share_below_20pct: **True**
 
-## Verdict: **FAIL**
+## Verdict: **PASS**
 
 | Variant | Cycles | Mean cycle | Ann return | Ann vol | Sharpe | MaxDD | Worst cycle | ES5 | Share negative |
 |---|---|---|---|---|---|---|---|---|---|

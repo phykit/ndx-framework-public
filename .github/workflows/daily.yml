@@ -44,7 +44,11 @@ jobs:
           git pull --rebase origin main
           git push
       - name: Heartbeat
-        run: date -u +%FT%TZ > /tmp/heartbeat && echo "run outcome: ${{ steps.run.outcome }}"
+        run: |
+          date -u +%FT%TZ > /tmp/heartbeat
+          echo "run outcome ${{ steps.run.outcome }}"
       - name: Fail the job if the data gate failed
         if: steps.run.outcome == 'failure'
-        run: echo "Data gate or pipeline failure; see reports/latest.md" && exit 1
+        run: |
+          echo "Data gate or pipeline failure; see reports/latest.md"
+          exit 1

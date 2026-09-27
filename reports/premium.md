@@ -25,7 +25,7 @@ Carr-Wu log(RV/IV²) on non-overlapping monthly windows; negative = premium to t
 - ndx_premium_negative_and_significant: **True**
 - sign_holds_in_subperiods: **True**
 - ndx_at_least_min_ratio_of_spx: **True**
-- ratio_ndx_to_spx: **0.7177991574746097**
+- ratio_ndx_to_spx: **0.7177991574746099**
 
 ## Verdict: **PASS**
 
@@ -35,7 +35,7 @@ Carr-Wu log(RV/IV²) on non-overlapping monthly windows; negative = premium to t
 - NDX, 30-calendar-day windows (index definition): mean -0.456 [-0.554, -0.356], p(mean<0) 0.000, n 201
 - NDX, excluding Feb to Apr 2020: mean -0.468 [-0.571, -0.373], p(mean<0) 0.000, n 197
 - SPX, daily overlapping windows (block 21): mean -0.593 [-0.679, -0.509], p(mean<0) 0.000, n 4188
-- VOLQ cross-check from 2019-10-01 (83 months): log premium on VOLQ inf [-0.340, n/a] vs VXN -0.367 on the same windows; correlation n/a
+- VOLQ cross-check 2019-10-01 to 2023-09-01 (47 months; feed frozen after Sep 2023, stale values removed): log premium on VOLQ -0.136 [-0.340, 0.084] vs VXN -0.373 on the same windows; correlation 0.99
 
 | VXN tercile at start | Mean VXN | Mean log premium | n | Share negative |
 |---|---|---|---|---|

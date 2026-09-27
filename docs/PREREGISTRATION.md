@@ -135,3 +135,21 @@ The switch test on PUT, BXNT and BXN (in the index when the gate read calm at th
 ## 13. What would count as failure
 
 Leg A fails if any of criteria 1 to 3 in section 6 fails on the full sample, or if criterion 4 fails and the reason is not a data defect. Failure is published in `reports/backtest.md` and this document is not amended to rescue it. H-B fails on any of the three criteria in section 11, and the option leg is then not built.
+
+---
+
+# Registration 2 (28 September 2026): successor live rule for leg A
+
+**Status of registration 1.** Its primary, `ewma-band-proportional-full`, failed criterion 1 of section 6 on the run of record of 27 September 2026 (maximum drawdown tied with the plain scaler at 32.6%). Registration 1 is not amended. Its grid remains in the reports as sensitivity analysis and its trial log is kept.
+
+**Live rule.** exposure_t = min(1, σ_LR,t / RV21,t), where RV21 is trailing 21-day close-to-close realised volatility and σ_LR the expanding-window realised volatility with a ten-year minimum. No forecaster. No fitted parameters. Leverage cap 1. Contract rounding as in section 3.
+
+**Why this rule.** It is the benchmark the forecaster could not beat; it has no free parameters; and on 2011 to 2026 it improved on buy-and-hold on every registered risk metric (maximum drawdown 32.6% vs 35.6%, ES99 4.17% vs 4.87%, vol-of-vol 0.070 vs 0.100, Sharpe 0.85 vs 0.81, CER(γ=5) 7.2% vs 6.1%). **Those figures are in-sample for this registration**, because the rule was chosen after they were seen. Nothing in this registration claims them as out-of-sample evidence.
+
+**Hypothesis for the forward record.** Relative to buy-and-hold, the live rule lowers maximum drawdown, ES99 and vol-of-vol at a Sharpe ratio not lower by more than 0.1. This is testable only as the forward record accumulates; the minimum track record for the active return is decades, so the forward record is judged on the process metrics of section 8 and the kill rules of section 9, with buy-and-hold as the CUSUM benchmark.
+
+**Forward record.** Starts with the session of 28 September 2026 (the first close after this registration). `reports/live.md` recomputes it daily from committed closes at the registered accounting (section 4); the daily `state/target.json` commits are the audit trail of each decision. Monitoring: process bands after 40 sessions, CUSUM against buy-and-hold after 60 sessions, drawdown cutoff 20% × √max(1, months/12) from the first session.
+
+**Deeper-cut variants.** `ewma-band-fixed-shrunk` and the other fixed-depth variants reach lower drawdowns (19.5% to 28%) at lower return. They are not the live rule. A later change to a deeper cut would be a choice of risk appetite, registered as such, not a backtest result.
+
+**Everything else** (data, accounting, incubation, sizing, operational defaults, premium test, trial log, change policy) is unchanged from registration 1.

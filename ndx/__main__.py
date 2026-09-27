@@ -22,7 +22,7 @@ import sys
 
 import pandas as pd
 
-from . import backtest, config as C, data, lega, premium, report, volforecast
+from . import backtest, config as C, data, lega, monitor, premium, report, volforecast
 
 log = logging.getLogger("ndx")
 STATE = C.ROOT / "state"
@@ -70,6 +70,29 @@ def append_trial_log(table: pd.DataFrame, mt: dict, panel_hash: str) -> None:
     pd.concat([old, full], ignore_index=True).to_csv(p, index=False)
 
 
+def live_record(panel: pd.DataFrame, weights: pd.DataFrame) -> dict:
+    """Forward record of the live rule from LIVE_START, recomputed from the
+    committed data each day (idempotent). The daily target.json commits in git
+    history are the audit trail of what was decided when."""
+    rets = backtest.strategy_returns(panel, weights[[C.LIVE_RULE, C.LIVE_BENCHMARK]])
+    r_live = rets[C.LIVE_RULE].loc[C.LIVE_START:].dropna()
+    r_bh = rets[C.LIVE_BENCHMARK].loc[C.LIVE_START:].dropna()
+    out = dict(start=C.LIVE_START, days=int(len(r_live)))
+    if len(r_live) == 0:
+        return out
+    out["cum_return_live"] = float((1 + r_live).prod() - 1)
+    out["cum_return_bh"] = float((1 + r_bh).prod() - 1)
+    out["drawdown"] = monitor.drawdown_check(r_live, pd.Timestamp(C.LIVE_START))
+    sigma_target = float(volforecast.long_run_vol(panel["ndx"]).loc[:C.LIVE_START].iloc[-1])
+    out["process"] = monitor.process_bands(r_live, sigma_target) if len(r_live) >= 40 else {}
+    if len(r_live) >= 60:
+        cu = monitor.cusum_report(r_live, r_bh, sd_annual=sigma_target)
+        out["cusum"] = dict(last=float(cu["cusum"].iloc[-1]), h=float(cu.attrs["h"]),
+                            alarm=bool(cu["alarm"].iloc[-1]), months=int(len(cu)))
+    out["record"] = pd.DataFrame({"live": r_live, "buy_hold": r_bh})
+    return out
+
+
 def run(offline: bool, nav: float, do_backtest: bool = True) -> int:
     C.REPORTS.mkdir(parents=True, exist_ok=True)
     STATE.mkdir(exist_ok=True)
@@ -88,6 +111,10 @@ def run(offline: bool, nav: float, do_backtest: bool = True) -> int:
     gate = lega.calm_gate(f)
     override = read_override()
     st = report.latest_state(panel, f, weights, gate, nav)
+    live = None
+    if panel.index[-1] >= pd.Timestamp(C.LIVE_START):
+        live = live_record(panel, weights)
+        report.write_live(live)
     st["override"] = override
     st["data_gate_problems"] = problems
     st["effective_target_contracts"] = 0 if override.get("no_trade") else round(st["contracts"] * float(override.get("multiplier", 1.0)))

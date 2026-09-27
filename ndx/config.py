@@ -62,7 +62,15 @@ FIXED_DEPTH = 0.5              # fixed-cut variant: exposure in the high state
 QUINTILE_STATE = 0.8           # quintile variant: state on above the 80th pct
                                # of the expanding forecast distribution
 
-# The registered primary and the sensitivity grid (16 variants).
+# Registration 2 (28 Sep 2026): the LIVE rule is the plain scaler
+# min(1, sigma_LR / trailing 21-day RV). No forecaster, no fitted parameters.
+# The grid below (registration 1, grid v2) is retained as sensitivity analysis;
+# its primary failed criterion 1 on 27 Sep 2026 (see DECISIONS.md).
+LIVE_RULE = "bench-plain-scaler"
+LIVE_START = "2026-09-28"      # first session of the forward record
+LIVE_BENCHMARK = "bench-buy-hold"
+
+# Registration 1: the (failed) primary and the sensitivity grid (16 variants).
 GRID = dict(
     forecaster=("ewma", "har"),
     state=("band", "quintile"),

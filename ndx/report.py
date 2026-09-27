@@ -25,7 +25,7 @@ def _f(x, nd=2, pct=False):
 def latest_state(panel, f, weights, gate, nav_gbp) -> dict:
     asof = f.dropna(subset=["fc_ewma", "sigma_lr"]).index[-1]
     prim = lega.variant_id(C.PRIMARY)
-    w = weights[prim]
+    w = weights[C.LIVE_RULE]
     ctr = lega.contracts(w, panel["ndx"], nav_gbp)
     row = dict(
         asof=asof.date().isoformat(), ndx=float(panel.loc[asof, "ndx"]),
@@ -33,8 +33,8 @@ def latest_state(panel, f, weights, gate, nav_gbp) -> dict:
         rv21=float(f.loc[asof, "rv21"]), fc_ewma=float(f.loc[asof, "fc_ewma"]),
         fc_har=float(f.loc[asof, "fc_har"]) if pd.notna(f.loc[asof, "fc_har"]) else None,
         sigma_lr=float(f.loc[asof, "sigma_lr"]),
-        state_high=bool(f.loc[asof, "fc_ewma"] > f.loc[asof, "sigma_lr"]),
-        weight=float(w.loc[asof]), weight_plain=float(weights["bench-plain-scaler"].loc[asof]),
+        state_high=bool(f.loc[asof, "rv21"] > f.loc[asof, "sigma_lr"]),
+        weight=float(w.loc[asof]), weight_grid_primary=float(weights[prim].loc[asof]),
         nav_gbp=nav_gbp, contracts=int(ctr.loc[asof, "contracts"]),
         target_contracts=float(ctr.loc[asof, "target_contracts"]),
         implied_weight=float(ctr.loc[asof, "implied_weight"]),
@@ -45,7 +45,8 @@ def latest_state(panel, f, weights, gate, nav_gbp) -> dict:
 
 
 def write_latest(st: dict, gate_problems: list[str], override: dict) -> None:
-    L = [f"# Leg A target position: {st['asof']}", ""]
+    L = [f"# Leg A target position: {st['asof']}", "",
+         f"Live rule (registration 2): min(1, σ_LR / trailing 21-day RV). Forward record from {C.LIVE_START}.", ""]
     if gate_problems:
         L += ["**DATA GATE FAILED. No position change today.**", ""] + [f"- {p}" for p in gate_problems] + [""]
     L += [
@@ -53,8 +54,8 @@ def write_latest(st: dict, gate_problems: list[str], override: dict) -> None:
         f"EWMA forecast {_f(st['fc_ewma'], 1, True)}; HAR forecast {_f(st['fc_har'], 1, True)}; "
         f"long-run vol {_f(st['sigma_lr'], 1, True)}.", "",
         f"State: **{'HIGH volatility (exposure reduced)' if st['state_high'] else 'normal (full exposure)'}**  ",
-        f"Registered weight (primary rule): **{_f(st['weight'], 3)}** (plain scaler would be {_f(st['weight_plain'], 3)}; "
-        f"one month ago {_f(st['weight_1m_ago'], 3)})  ",
+        f"Live-rule weight: **{_f(st['weight'], 3)}** (one month ago {_f(st['weight_1m_ago'], 3)}; "
+        f"registration-1 grid primary would be {_f(st['weight_grid_primary'], 3)}, sensitivity only)  ",
         f"At NAV £{st['nav_gbp']:,.0f}: target {_f(st['target_contracts'], 2)} contracts, "
         f"**hold {st['contracts']} MNQ** (implied weight {_f(st['implied_weight'], 3)}).", "",
         f"Override multiplier in force: {override.get('multiplier', 1.0)}; reduce-only: {override.get('reduce_only', False)}; "
@@ -62,19 +63,51 @@ def write_latest(st: dict, gate_problems: list[str], override: dict) -> None:
         f"Leg B gate (not traded): {'CALM' if st['gate_calm'] else ('NOT CALM' if st['gate_calm'] is not None else 'n/a')}.", "",
         "This is a target, not an order. No broker is connected. The paper-trading stage starts only after the "
         "pre-registration is committed and the account decision is taken; see docs/PREREGISTRATION.md.",
-        "", "See [backtest.md](backtest.md), [premium.md](premium.md) and [forecast_quality.md](forecast_quality.md).",
+        "", "See [live.md](live.md), [backtest.md](backtest.md), [premium.md](premium.md) and [forecast_quality.md](forecast_quality.md).",
     ]
     (C.REPORTS / "latest.md").write_text("\n".join(L) + "\n")
+
+
+def write_live(live: dict) -> None:
+    L = [f"# Live record of the registered rule (from {live['start']})", "",
+         "Recomputed from committed closes each day; the daily `state/target.json` commits are the audit trail. "
+         "No broker is connected: this is the rule's paper record at the registered accounting, not a trading record.", ""]
+    if live.get("days", 0) == 0:
+        L.append("No sessions yet.")
+    else:
+        L += [f"Sessions: {live['days']}. Cumulative return: live rule {_f(live['cum_return_live'], 2, True)}, "
+              f"buy-and-hold {_f(live['cum_return_bh'], 2, True)}.", ""]
+        dd = live.get("drawdown", {})
+        if dd:
+            L.append(f"Drawdown: current {_f(dd['current_dd'], 1, True)}, max {_f(dd['max_dd'], 1, True)}, "
+                     f"registered cutoff at month {dd['months_live']}: {_f(dd['cutoff'], 1, True)} "
+                     f"({'**BREACHED**' if dd['breached'] else 'not breached'}).")
+        pr = live.get("process", {})
+        if pr:
+            L.append(f"Realised vol {_f(pr['realised_vol'], 1, True)} vs long-run {_f(pr['target_vol'], 1, True)} "
+                     f"(ratio {_f(pr['ratio'])}, {'in band' if pr['vol_in_band'] else '**out of band**'}).")
+        cu = live.get("cusum")
+        if cu:
+            L.append(f"CUSUM vs buy-and-hold over {cu['months']} months: {_f(cu['last'])} against threshold {_f(cu['h'])} "
+                     f"({'**ALARM: investigate**' if cu['alarm'] else 'no alarm'}).")
+        else:
+            L.append("CUSUM starts after 60 sessions; process bands after 40.")
+        rec = live["record"]
+        L += ["", "| Date | Live rule | Buy-and-hold |", "|---|---|---|"]
+        for d, row in rec.tail(15).iterrows():
+            L.append(f"| {d.date()} | {_f(row['live'], 2, True)} | {_f(row['buy_hold'], 2, True)} |")
+    (C.REPORTS / "live.md").write_text("\n".join(L) + "\n")
 
 
 # ------------------------------------------------------------------ backtest
 def write_backtest(table: pd.DataFrame, comp: dict, mt: dict, fq: pd.DataFrame, pass_eval: dict) -> None:
     prim = lega.variant_id(C.PRIMARY)
-    L = ["# Leg A backtest", "",
+    L = ["# Leg A backtest (registration 1 grid, now sensitivity analysis; history is in-sample for the live rule)", "",
          f"Sample {C.EVAL_START} onward on the Nasdaq-100 price index; cash earns the 3-month bill; "
          f"cost {C.COST_BP_PER_TURNOVER} bp per unit turnover plus {C.ROLL_COST_BP_PER_YEAR} bp/yr roll. "
-         f"Primary variant `{prim}`. Benchmarks: plain 1/σ scaler on trailing 21-day RV with the same cap, and buy-and-hold.", "",
-         "## Pass criteria (registered): primary vs plain scaler, full sample", ""]
+         f"Registration-1 primary `{prim}` (failed criterion 1 on 2026-09-27; see DECISIONS.md). "
+         f"The live rule since registration 2 is `bench-plain-scaler`; buy-and-hold is its benchmark.", "",
+         "## Registration-1 pass criteria: grid primary vs plain scaler, full sample (recorded; superseded)", ""]
     for k, v in pass_eval.items():
         L.append(f"- {k}: **{v}**")
     L += ["", "## Volatility forecast quality (log forecast vs log forward 21-day RV)", "",
@@ -178,8 +211,8 @@ def charts(panel, f, weights, rets) -> None:
         ax[1].plot(100 * f["vxn"].loc[start:], lw=0.6, color="grey", label="VXN")
     ax[1].set_title("Volatility (annualised, %)")
     ax[1].legend(fontsize=7, ncol=3, loc="upper left")
-    ax[2].plot(weights[prim].loc[start:], lw=1.2, color="black", label="primary weight")
-    ax[2].plot(weights["bench-plain-scaler"].loc[start:], lw=0.8, color="grey", label="plain scaler")
+    ax[2].plot(weights[C.LIVE_RULE].loc[start:], lw=1.2, color="black", label="live rule (plain scaler)")
+    ax[2].plot(weights[prim].loc[start:], lw=0.8, color="grey", label="registration-1 grid primary")
     ax[2].set_ylim(0, 1.05)
     ax[2].set_title("Leg A exposure")
     ax[2].legend(fontsize=7, loc="lower left")
@@ -188,7 +221,7 @@ def charts(panel, f, weights, rets) -> None:
     plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(11, 5))
-    for col, lw, color in ((prim, 1.4, "black"), ("bench-plain-scaler", 0.9, "grey"), ("bench-buy-hold", 0.9, "#1f3b73")):
+    for col, lw, color in ((C.LIVE_RULE, 1.4, "black"), (prim, 0.9, "grey"), ("bench-buy-hold", 0.9, "#1f3b73")):
         x = (1 + rets[col].dropna()).cumprod()
         ax.plot(x, lw=lw, color=color, label=col)
     ax.set_yscale("log")
@@ -201,7 +234,7 @@ def charts(panel, f, weights, rets) -> None:
 
 def write_json(st: dict, table: pd.DataFrame, mt: dict, pt: dict, f: pd.DataFrame, weights: pd.DataFrame) -> None:
     prim = lega.variant_id(C.PRIMARY)
-    hist = pd.DataFrame({"weight": weights[prim], "plain": weights["bench-plain-scaler"],
+    hist = pd.DataFrame({"weight": weights[C.LIVE_RULE], "grid_primary": weights[prim],
                          "fc_ewma": f["fc_ewma"], "sigma_lr": f["sigma_lr"], "rv21": f["rv21"]})
     hist = hist.loc[hist.index[-1] - pd.DateOffset(years=5):]
     payload = dict(latest=st, backtest=json.loads(table.to_json(orient="records")), multiple_testing=mt,

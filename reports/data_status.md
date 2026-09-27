@@ -4,7 +4,7 @@
 |---|---|---|---|
 | bxn | cboe | 4278 | 2026-09-25 |
 | bxnt | cboe | 7979 | 2026-09-25 |
-| legb_chains | cache | 132 | 2026-08-24 |
+| legb_chains | dolthub | 132 | 2026-08-24 |
 | ndx | fred-api | 10264 | 2026-09-25 |
 | ndx_ohlc | yahoo | 9251 | 2026-09-25 |
 | put | cboe | 4971 | 2026-09-25 |

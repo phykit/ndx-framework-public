@@ -1,6 +1,6 @@
 # Pre-registration: Nasdaq-100 volatility-scaled exposure (leg A) and the variance-premium gate (leg B)
 
-**Registered:** 27 September 2026, before any run on real data. The commit that first contains this document is the registration; its hash is the reference. The data caches in `data/raw/` were empty at registration.
+**Registered:** 27 September 2026, before any run on real data. The commit that first contains this document is the registration: `104268c7181fc214573578067e8e73eacebd7d26` (27 September 2026). The data caches in `data/raw/` were empty at registration.
 
 **Change policy:** any change to a rule, parameter, grid, sample, cost model, metric or threshold below is a new registration. It must be logged in `DECISIONS.md` with the date, the reason, and whether out-of-sample results had been seen. A change made after out-of-sample results have been seen turns the affected test into an in-sample test, and the document must say so.
 

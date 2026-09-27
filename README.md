@@ -1,60 +1,51 @@
-# NDX Three-Model Framework
+# ndx-framework
 
-This framework asks how robust the current Nasdaq-100 environment is. It answers from three angles, and each component has to earn its place against a defined, forward-looking measure of fragility.
+A pre-registered, free-data research pipeline for holding Nasdaq-100 exposure with less drawdown: a 21-day volatility forecaster, an unlevered exposure rule for Micro E-mini Nasdaq-100 futures (leg A), the inference stack needed to judge it honestly, and the variance-premium test that decides whether an option-selling leg (leg B) is ever built.
 
-| Model | Question | Status |
-|---|---|---|
-| 1. Equity risk premium | Are investors compensated for owning NDX relative to rates? | Backtested on an S&P 500 proxy; a live NDX forward-EY series accumulates daily |
-| 2. LLM fundamental fair value | Did NDX move in line with the day's fundamental information? | Live-only (it cannot be backtested honestly); captured manually; inference after 60 sessions |
-| 3. Market conditions | Are credit, rates, volatility and breadth becoming more or less supportive? | Backtested from 2009 |
+It began as a three-model "fragility" framework (equity risk premium spread; LLM news-implied fair value; market conditions composite). Two prior-art reviews, `docs/PRIOR_ART.md` and `docs/PROFITABLE_MODEL_BUILDING.md`, showed that the prediction ambitions were unsupported and the volatility forecast was the asset, so the project was restructured before its first real-data run. `docs/DECISIONS.md` records that.
 
-**Outputs, refreshed each weekday at 22:30 UTC by GitHub Actions:**
-- [`reports/latest.md`](reports/latest.md): today's readings.
-- [`reports/backtest.md`](reports/backtest.md): whether each component predicts fragility out of sample.
-- [`reports/components.png`](reports/components.png): the charts.
-- [`reports/model2_prompt.md`](reports/model2_prompt.md): today's Model 2 prompt.
+**Binding document:** [`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md). Rules, grid, costs, pass criteria, prior, incubation, sizing, kill rules and operational defaults are fixed there. Changes are new registrations.
 
-## Definitions
+## What runs daily (GitHub Actions, 22:30 UTC on weekdays)
 
-**Fragility** is always forward-looking and measured on NDX alone:
-- **Primary:** the maximum drawdown over the next 21 trading days.
-- **Secondary:** realised volatility over the next 21 days.
-- **Event:** a drawdown greater than 10% within 63 days.
+1. Fetch NDX, VXN, VIX, S&P 500, T-bill and the Cboe PUT/BXNT/BXN series into a committed cache (merged, never truncated).
+2. Data gate: stale or spiked data stops the run without a position change.
+3. Forecasts: trailing 21-day RV; EWMA blend (primary); log-HAR + VXN² (alternate); long-run vol.
+4. Leg A weight for all 16 registered variants and the two benchmarks; contract rounding at the configured NAV; `state/target.json` and `reports/latest.md`.
+5. Backtest of every variant with costs; risk-metric pass criteria against the plain scaler; block-bootstrap comparisons; PSR, DSR, MinTRL, CSCV; forecast-quality table; the trial log.
+6. The Nasdaq-100 variance-premium test and the switch test on the Cboe option-writing indices.
 
-Every component is z-scored against a trailing three-year window. Only data available at that day's close is used, and this is tested in `tests/`. Each component is oriented so that **a higher z means more fragile**.
+Outputs: `reports/latest.md`, `reports/backtest.md`, `reports/premium.md`, `reports/forecast_quality.md`, `reports/lega.png`, `reports/equity.png`, `reports/dashboard.json`, `docs/TRIAL_LOG.csv`.
 
-| Component | Source (free) | Note |
-|---|---|---|
-| −(earnings yield − 2y UST) | Shiller S&P 500 earnings (datahub), ^GSPC, FRED DGS2 | The 2y yield stands in for SOFR-implied expected rates, because free SOFR futures history does not exist |
-| −(earnings yield − 10y TIPS) | as above, FRED DFII10 | Addresses the Fed-model mismatch between a real yield and a nominal one |
-| Baa − 10y spread, level and 21d change | FRED BAA10Y | Full history; ICE high-yield OAS history on FRED is now truncated |
-| 2y UST 63d change | FRED DGS2 | The expected sign is ambiguous, because rates fall in crises |
-| VXN level | FRED VXNCLS | The Nasdaq-100 volatility index |
-| VIX / VIX3M | FRED VIXCLS, VXVCLS | Term-structure inversion |
-| −(QQEW/QQQ 63d log change) | Yahoo | Breadth proxy: equal-weight against cap-weight NDX. It avoids the survivorship bias that a constituent history would bring |
+**No broker is connected.** The pipeline writes a target position, not an order. The paper-trading stage starts only after the account decision and the broker gates in section 10 of the pre-registration.
 
-**Model 1, live:** each run pulls every Nasdaq-100 constituent's market cap and consensus forward EPS from Yahoo. It aggregates them to an index forward earnings yield (`data/model1_live.csv`) and archives the snapshot (`data/model1_snapshots/`).
+## Layout
 
-**No composite is fitted.** The report shows an unweighted mean z per model, and flags when Models 1 and 3 point in opposite directions.
+```
+ndx/config.py       every tunable, frozen by the registration
+ndx/data.py         FRED, Stooq/Yahoo and Cboe loaders with a merged cache; the data gate
+ndx/volforecast.py  realised vol, EWMA and HAR forecasters, long-run vol, forecast quality
+ndx/lega.py         the exposure rule, the 16-variant grid, benchmarks, contract rounding, the leg B gate
+ndx/backtest.py     accounting, metrics, bootstrap comparisons, multiple-testing report
+ndx/stats.py        block bootstrap, PSR/MinTRL/DSR, effective trials, CSCV, CUSUM, drawdown cutoff
+ndx/premium.py      Carr-Wu premium test and the switch test
+ndx/monitor.py      live monitoring (CUSUM, drawdown cutoff, process bands)
+ndx/report.py       markdown, JSON and charts
+state/override.json multiplier / reduce-only / no-trade, read before sizing
+```
 
-## Model 2 daily routine (about 5 minutes)
-
-1. Open `reports/model2_prompt.md` (on GitHub or the mobile app) and copy the prompt.
-2. Paste it into Claude, Gemini, Perplexity and Copilot.
-3. Click the link in the prompt file, which opens a pre-filled "Model 2 session" issue form. Paste each JSON reply and tick any model that browsed.
-4. Submit. An Action parses the issue into `data/model2_log.csv`, comments with what it recorded, and closes the issue. Resubmitting the same date replaces that date's entries.
-
-**Why the web-search tick box matters:** Perplexity (always) and Gemini (often) browse the web, and can see how NDX actually moved. That contaminates the "fair value" estimate. The report therefore shows the divergence using all four models and using only the models that did not browse.
-
-Keep this repository **private**. The issue form writes to the log, so on a public repo anyone could add entries.
+`ndx/stats.py` and `ndx/monitor.py` know nothing about the Nasdaq-100 and are meant to be reused.
 
 ## Running locally
 
 ```bash
 pip install -r requirements.txt
-pytest -q
-python -m ndx run            # fetch, compute, report
-python -m ndx run --offline  # use cached data in data/raw only
+pytest -q                          # 19 tests on synthetic data, ~2 minutes
+python -m ndx run --nav 150000     # fetch, forecast, backtest, premium test, reports
+python -m ndx run --offline        # cached data only
+python -m ndx premium              # the premium test alone
 ```
 
-See `docs/METHODOLOGY.md` for the limitations, and `docs/DECISIONS.md` for the log of any change made after the out-of-sample results were first seen.
+## Honest expectations
+
+Leg A is expected to leave Sharpe roughly where buy-and-hold has it and to lower drawdown, expected shortfall and volatility-of-volatility. At a live Sharpe of 0.4 to 0.5 the minimum track record to reject zero skill is 13 to 19 years, so the strategy is judged on process metrics that transfer from backtest to live (volatility, drawdown, turnover, cost), not on P&L. Leg B is built only if the Nasdaq-100 variance premium is shown to exist on free data and a gated version beats unconditioned selling on drawdown after costs.

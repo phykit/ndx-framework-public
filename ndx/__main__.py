@@ -1,53 +1,117 @@
 """CLI.
 
-python -m ndx run [--offline] [--skip-live]   daily pipeline + backtest + reports
-python -m ndx model2-ingest --body-file F [--issue N]
+python -m ndx run [--offline] [--nav 150000] [--no-backtest]
+    Daily pipeline: data gate -> forecasts -> leg A weight -> contract target ->
+    reports. The backtest and premium test are re-run on every call (they are
+    cheap) so the reports never go stale.
+
+python -m ndx premium [--offline]
+    The Nasdaq-100 variance-premium test only.
+
+python -m ndx trial-log
+    Append the current grid's results to docs/TRIAL_LOG.csv (also done by run).
 """
 from __future__ import annotations
 
 import argparse
+import datetime as dt
+import hashlib
+import json
 import logging
 import sys
 
-from . import config as C
-from . import data, evaluate, features, model2, report, target
+import pandas as pd
+
+from . import backtest, config as C, data, lega, premium, report, volforecast
+
+log = logging.getLogger("ndx")
+STATE = C.ROOT / "state"
 
 
-def run(offline: bool, skip_live: bool) -> None:
+def read_override() -> dict:
+    p = STATE / "override.json"
+    if not p.exists():
+        return {"multiplier": 1.0, "reduce_only": False, "no_trade": False}
+    return json.loads(p.read_text())
+
+
+def pass_evaluation(table: pd.DataFrame) -> dict:
+    prim = lega.variant_id(C.PRIMARY)
+    t = table[table.period == "full"].set_index("variant")
+    if prim not in t.index or "bench-plain-scaler" not in t.index:
+        return {}
+    p, b = t.loc[prim], t.loc["bench-plain-scaler"]
+    out = {
+        "maxdd_better_than_plain_scaler": bool(p["max_dd"] < b["max_dd"]),
+        "es99_better_than_plain_scaler": bool(p["es99_daily"] < b["es99_daily"]),
+        "vol_of_vol_better_than_plain_scaler": bool(p["vol_of_vol"] < b["vol_of_vol"]),
+    }
+    rt = p.get("realised_to_target_reduced")
+    if pd.notna(rt):
+        lo, hi = C.PASS["realised_to_target_low"], C.PASS["realised_to_target_high"]
+        out["realised_to_target_in_band_when_reduced"] = bool(lo <= rt <= hi)
+        out["realised_to_target_reduced_value"] = round(float(rt), 3)
+    out["ALL_PASS"] = all(v for k, v in out.items() if isinstance(v, bool))
+    return out
+
+
+def append_trial_log(table: pd.DataFrame, mt: dict, panel_hash: str) -> None:
+    p = C.DOCS / "TRIAL_LOG.csv"
+    full = table[table.period == "full"].copy()
+    full.insert(0, "run_date", dt.date.today().isoformat())
+    full.insert(1, "data_hash", panel_hash)
+    full.insert(2, "grid_version", "v1-2026-09-27")
+    cols = ["run_date", "data_hash", "grid_version", "variant", "n_days", "ann_return", "ann_vol", "sharpe",
+            "max_dd", "es99_daily", "vol_of_vol", "cer_gamma5", "avg_exposure", "turnover_per_year"]
+    full = full[[c for c in cols if c in full.columns]]
+    old = pd.read_csv(p) if p.exists() else pd.DataFrame()
+    if len(old) and (old["data_hash"] == panel_hash).any() and (old["grid_version"] == "v1-2026-09-27").any():
+        return   # same data, same grid: nothing new to log
+    pd.concat([old, full], ignore_index=True).to_csv(p, index=False)
+
+
+def run(offline: bool, nav: float, do_backtest: bool = True) -> int:
     C.REPORTS.mkdir(parents=True, exist_ok=True)
-    panel = data.load_all(offline=offline)
-    raw = features.raw_components(panel)
-    z = features.components(panel)
-    tg = target.targets(panel["ndx"])
-    z.join(tg).to_csv(C.DATA_OUT / "components.csv", float_format="%.5f")
+    STATE.mkdir(exist_ok=True)
+    panel = data.load_panel(offline=offline)
+    panel = panel.loc[C.SAMPLE_START:]
+    problems = data.data_gate(panel)
+    if problems:
+        for p in problems:
+            log.error("DATA GATE: %s", p)
 
-    ev = evaluate.evaluate(z, tg)
-    live1 = None
-    if not skip_live and not offline:
+    f = volforecast.forecasts(panel)
+    weights = lega.all_weights(f)
+    gate = lega.calm_gate(f)
+    override = read_override()
+    st = report.latest_state(panel, f, weights, gate, nav)
+    st["override"] = override
+    st["data_gate_problems"] = problems
+    st["effective_target_contracts"] = 0 if override.get("no_trade") else round(st["contracts"] * float(override.get("multiplier", 1.0)))
+    report.write_latest(st, problems, override)
+    (STATE / "target.json").write_text(json.dumps(st, indent=1, default=str))
+    f.join(weights).join(gate).to_csv(C.DATA_OUT / "lega_daily.csv", float_format="%.5f")
+
+    if do_backtest:
+        table, rets, comp = backtest.evaluate(panel, weights, f)
+        cash = (panel["tbill"].ffill() / 100 / C.TRADING_DAYS).fillna(0.0)
+        mt = backtest.multiple_testing_report(rets, cash, lega.variant_id(C.PRIMARY))
+        fq = volforecast.forecast_quality(f)
+        pe = pass_evaluation(table)
+        report.write_backtest(table, comp, mt, fq, pe)
+        fq.to_csv(C.REPORTS / "forecast_quality.csv", index=False)
+        (C.REPORTS / "forecast_quality.md").write_text("# Forecast quality\n\n" + fq.to_markdown(index=False) + "\n")
+        panel_hash = hashlib.sha256(pd.util.hash_pandas_object(panel["ndx"].dropna()).values.tobytes()).hexdigest()[:12]
+        append_trial_log(table, mt, panel_hash)
+        pt = premium.run(panel, gate)
+        report.write_premium(pt)
+        report.write_json(st, table, mt, pt, f, weights)
         try:
-            from . import model1_live
-            live1 = model1_live.run(panel)
+            report.charts(panel, f, weights, rets)
         except Exception as e:  # noqa: BLE001
-            logging.warning("Model 1 live snapshot failed: %s", e)
-    if live1 is None and (C.DATA_OUT / "model1_live.csv").exists():
-        import pandas as pd
-        lv = pd.read_csv(C.DATA_OUT / "model1_live.csv")
-        live1 = lv.iloc[-1].to_dict() if len(lv) else None
-
-    # Session date for the Model 2 prompt: latest date with a QQQ close.
-    sess = panel["qqq"].dropna().index[-1] if panel["qqq"].notna().any() else panel.index[-1]
-    model2.write_prompt(sess.date().isoformat())
-    div = model2.divergence(panel["ndx"])
-    if not div.empty:
-        div.to_csv(C.DATA_OUT / "model2_divergence.csv", float_format="%.4f")
-
-    st = report.latest(panel, raw, z, live1, div)
-    st["model2_eval"] = model2.evaluate(div, tg)
-    report.write_latest(st)
-    report.write_backtest(ev, tg)
-    report.write_json(st, ev, z)
-    report.charts(panel, z)
-    print(open(C.REPORTS / "latest.md").read())
+            log.warning("charts failed: %s", e)
+    print((C.REPORTS / "latest.md").read_text())
+    return 1 if problems else 0
 
 
 def main(argv=None) -> int:
@@ -55,17 +119,20 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="ndx")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
-    r.add_argument("--offline", action="store_true", help="use cached data only")
-    r.add_argument("--skip-live", action="store_true", help="skip Model 1 constituent snapshot")
-    m = sub.add_parser("model2-ingest")
-    m.add_argument("--body-file", required=True)
-    m.add_argument("--issue", type=int)
+    r.add_argument("--offline", action="store_true")
+    r.add_argument("--nav", type=float, default=C.NAV_GBP_DEFAULT, help="account NAV in GBP for contract rounding")
+    r.add_argument("--no-backtest", action="store_true")
+    p = sub.add_parser("premium")
+    p.add_argument("--offline", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "run":
-        run(a.offline, a.skip_live)
-    else:
-        rows = model2.ingest(open(a.body_file).read(), a.issue)
-        print(rows.to_string(index=False))
+        return run(a.offline, a.nav, not a.no_backtest)
+    panel = data.load_panel(offline=a.offline).loc[C.SAMPLE_START:]
+    f = volforecast.forecasts(panel)
+    pt = premium.run(panel, lega.calm_gate(f))
+    C.REPORTS.mkdir(parents=True, exist_ok=True)
+    report.write_premium(pt)
+    print((C.REPORTS / "premium.md").read_text())
     return 0
 
 

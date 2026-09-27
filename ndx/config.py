@@ -1,12 +1,9 @@
-"""Central configuration. Everything that could be tuned lives here and is
-frozen before the out-of-sample period is inspected.
+"""Central configuration. Every tunable lives here and is frozen by the
+pre-registration in docs/PREREGISTRATION.md before any real-data run.
 
-PRE-REGISTRATION
-----------------
-EXPECTED_SIGN records, for every component, the sign of its relationship with
-fragility that the framework *claims*. The backtest tests the claim; it does
-not choose the sign. Changing a sign after seeing OOS results invalidates the
-OOS test for that component and must be logged in docs/DECISIONS.md.
+Any change after that document is committed is a new registration and must be
+logged in docs/DECISIONS.md with the date and whether out-of-sample results had
+been seen.
 """
 from pathlib import Path
 
@@ -14,67 +11,106 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_RAW = ROOT / "data" / "raw"
 DATA_OUT = ROOT / "data"
 REPORTS = ROOT / "reports"
+DOCS = ROOT / "docs"
 
 # ---------------------------------------------------------------- data ids
 FRED_SERIES = {
-    "ndx": "NASDAQ100",        # Nasdaq-100 close, daily from 1985
-    "dgs2": "DGS2",            # 2y Treasury, proxy for expected avg short rate
-    "dgs10": "DGS10",
-    "dfii10": "DFII10",        # 10y TIPS real yield, from 2003
-    "baa10y": "BAA10Y",        # Moody's Baa - 10y, full history (credit)
-    "hy_oas": "BAMLH0A0HYM2",  # ICE BofA HY OAS; FRED history now truncated
-    "vix": "VIXCLS",
-    "vix3m": "VXVCLS",         # 3m VIX, from 2007
-    "vxn": "VXNCLS",           # Nasdaq-100 volatility index, from 2001
+    "ndx": "NASDAQ100",        # Nasdaq-100 price index, daily from 1985
+    "vxn": "VXNCLS",           # Nasdaq-100 volatility index, from 2001-02-02
+    "vix": "VIXCLS",           # from 1990
+    "vix3m": "VXVCLS",         # from 2007-12 (hedge-cost input only)
+    "tbill": "DTB3",           # 3-month T-bill discount rate, cash yield
 }
-YAHOO_TICKERS = {
-    "qqq": "QQQ",              # cap-weighted NDX ETF
-    "qqew": "QQEW",            # equal-weighted NDX ETF (breadth proxy), 2006+
-    "spx": "^GSPC",            # price for S&P earnings-yield proxy
+# S&P 500 for the premium comparison. FRED's SP500 is limited to ten years, so
+# it comes from Stooq (primary) or Yahoo (fallback) and is cached.
+EQUITY_TICKERS = {
+    "spx": {"stooq": "^spx", "yahoo": "^GSPC"},
+    "ndx_ohlc": {"stooq": "^ndx", "yahoo": "^NDX"},   # OHLC for range-based RV
 }
-SP500_EARNINGS_URL = (
-    "https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv"
+CBOE_CSV = "https://cdn.cboe.com/api/global/us_indices/daily_prices/{sym}_History.csv"
+CBOE_SERIES = {
+    "put": "PUT",              # S&P 500 PutWrite index
+    "bxnt": "BXNT",            # Nasdaq-100 BuyWrite (Thursday roll)
+    "bxn": "BXN",
+}
+
+# ------------------------------------------------------------ sample
+SAMPLE_START = "2001-02-02"    # first VXN observation
+EVAL_START = "2011-01-03"      # after the 10-year minimum for the long-run vol
+IS_END = "2017-12-31"          # in-sample (reported, not used to fit anything)
+OOS_START = "2018-01-01"
+
+# ------------------------------------------------------------ horizons
+H = 21                         # forecast horizon, trading days
+TRADING_DAYS = 252
+
+# ------------------------------------------------------------ forecaster
+EWMA_LAMBDAS = (0.93, 0.97)    # truVol convention: variance = max of the two
+HAR_LAGS = (1, 5, 22)          # daily, weekly, monthly log-RV
+HAR_REFIT = "M"                # expanding-window refit frequency
+HAR_MIN_OBS = 1000             # ~4 years before the first HAR forecast
+
+# ------------------------------------------------------------ leg A rule
+LONG_RUN_MIN_YEARS = 10        # expanding-window realised vol, minimum history
+LEVERAGE_CAP = 1.0
+TARGET_MULT_PRIMARY = 1.0      # sigma_target = mult * sigma_long_run
+TARGET_MULT_SHRUNK = 0.8       # Kan-Zhou style shrinkage variant
+FIXED_DEPTH = 0.5              # fixed-cut variant: exposure in the high state
+QUINTILE_STATE = 0.8           # quintile variant: state on above the 80th pct
+                               # of the expanding forecast distribution
+
+# The registered primary and the sensitivity grid (16 variants).
+GRID = dict(
+    forecaster=("ewma", "har"),
+    state=("band", "quintile"),
+    depth=("proportional", "fixed"),
+    target=("full", "shrunk"),
 )
-# Shiller-style monthly trailing earnings are published with a lag. Treat a
-# month's earnings as known only this many months later (conservative).
-EARNINGS_LAG_MONTHS = 4
+PRIMARY = dict(forecaster="ewma", state="band", depth="proportional", target="full")
 
-# ------------------------------------------------------------ fragility
-# Fragility is defined forward-looking and must be computable from NDX alone.
-TARGET_HORIZON = 21            # trading days
-EVENT_HORIZON = 63
-EVENT_DRAWDOWN = 0.10          # event: >10% max drawdown within 63 days
+# ------------------------------------------------------------ costs
+# MNQ: $2 x index, 0.25-pt tick, ~1 tick spread, ~$0.61/side commission.
+# Registered cost: 1.0 bp of notional per unit of turnover (round trip),
+# above the ~0.3 bp computed, plus 2 bp/yr for four rolls.
+COST_BP_PER_TURNOVER = 1.0
+ROLL_COST_BP_PER_YEAR = 2.0
+MNQ_MULTIPLIER = 2.0
+GBPUSD_ILLUSTRATIVE = 1.30
+NAV_GBP_DEFAULT = 150_000      # for the contract-rounding series
 
-# ------------------------------------------------------------ features
-Z_WINDOW = 756                 # 3y rolling window for causal z-scores
-Z_MIN = 252
-CHANGE_WINDOW = 21
-BREADTH_WINDOW = 63
-RATES_CHANGE_WINDOW = 63
+# ------------------------------------------------------------ validation
+CSCV_BLOCKS = 16
+PURGE_DAYS = 21
+EMBARGO_DAYS = 5
+BOOTSTRAP_BLOCK = 21           # mean block length, stationary bootstrap
+BOOTSTRAP_N = 2000
+SEED = 20260927
 
-# ------------------------------------------------------------ evaluation
-START = "2009-01-01"           # after z-score burn-in for all core series
-IS_END = "2017-12-31"          # in-sample: 2009-2017
-OOS_START = "2018-01-01"       # out-of-sample: 2018 onwards (inspected once)
+# ------------------------------------------------------------ pass criteria (leg A)
+PASS = dict(
+    realised_to_target_low=0.75,   # realised vol / target vol inside this band
+    realised_to_target_high=1.25,
+    # relative to the plain 1/sigma scaler with the same cap:
+    maxdd_must_improve=True,
+    es99_must_improve=True,
+    volofvol_must_improve=True,
+)
 
-# Sign convention: every component is built so that a higher z means MORE
-# fragile under the framework's hypothesis. expected_sign is therefore +1 for
-# all components; it is kept explicit so that a reversal is a visible edit.
-COMPONENTS = {
-    # model 1: valuation / compensation (higher spread = less fragile, so the
-    # feature is the NEGATIVE spread z)
-    "m1_ey_minus_2y": dict(model=1, expected_sign=+1,
-        label="-(Earnings yield - 2y UST) z", note="S&P 500 trailing EY proxy in backtest"),
-    "m1_ey_minus_real10": dict(model=1, expected_sign=+1,
-        label="-(Earnings yield - 10y TIPS) z", note="S&P 500 trailing EY proxy in backtest"),
-    # model 3: market conditions
-    "m3_credit_level": dict(model=3, expected_sign=+1, label="Baa-10y spread z"),
-    "m3_credit_change": dict(model=3, expected_sign=+1, label="Baa-10y 21d change z"),
-    "m3_rates_change": dict(model=3, expected_sign=+1,
-        label="2y UST 63d change z", note="ambiguous a priori: rates fall in crises"),
-    "m3_vol_level": dict(model=3, expected_sign=+1, label="VXN z"),
-    "m3_vol_term": dict(model=3, expected_sign=+1, label="VIX/VIX3M z (inversion)"),
-    "m3_breadth": dict(model=3, expected_sign=+1,
-        label="-(QQEW/QQQ 63d change) z", note="narrowing leadership = fragile"),
-}
-BASELINE = "trailing_rv"       # every component must add information beyond this
+# ------------------------------------------------------------ premium test
+PREMIUM = dict(
+    start="2010-01-01",
+    subperiods=(("2010-01-01", "2019-12-31"), ("2020-01-01", None)),
+    # NDX log premium must be negative (IV > RV), significant at 5% on the
+    # stationary bootstrap, and at least this fraction of the S&P 500's.
+    min_ratio_to_spx=0.7,
+    alpha=0.05,
+)
+
+# ------------------------------------------------------------ monitoring
+MONITOR = dict(
+    cusum_k=0.25,              # Philips et al.: midpoint of IR 0.5 and 0
+    cusum_h=23.59,             # their threshold (monthly, standardised)
+    dd_cutoff_k=0.20,          # Van Hemert: k * sqrt(max(1, t/12))
+    vol_band=(0.75, 1.25),     # realised/target
+    cost_multiple=1.5,         # realised cost per trade vs assumed
+)

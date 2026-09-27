@@ -1,0 +1,137 @@
+# Pre-registration: Nasdaq-100 volatility-scaled exposure (leg A) and the variance-premium gate (leg B)
+
+**Registered:** 27 September 2026, before any run on real data. The commit that first contains this document is the registration; its hash is the reference. The data caches in `data/raw/` were empty at registration.
+
+**Change policy:** any change to a rule, parameter, grid, sample, cost model, metric or threshold below is a new registration. It must be logged in `DECISIONS.md` with the date, the reason, and whether out-of-sample results had been seen. A change made after out-of-sample results have been seen turns the affected test into an in-sample test, and the document must say so.
+
+## 1. Hypotheses and economic rationale
+
+**H-A (leg A).** Nasdaq-100 realised volatility is persistent and expected return does not scale proportionally with it (Moreira and Muir 2017). An unlevered rule that reduces exposure when forecast volatility exceeds its long-run level therefore lowers maximum drawdown, expected shortfall and volatility-of-volatility relative to (i) a plain inverse-volatility scaler on trailing realised volatility and (ii) buy-and-hold, at a Sharpe ratio that is not expected to differ from either. Sign: exposure falls as forecast volatility rises.
+
+**H-B (premium gate).** The Nasdaq-100 option market prices variance above what is subsequently realised, as compensation for crash risk (Ilmanen 2011; Bollerslev, Tauchen and Zhou 2009), and the premium is not materially smaller than the S&P 500's. If H-B fails, no option leg is built. If it passes, a separate registration for leg B follows; nothing in this document authorises trading options.
+
+Both hypotheses were written before the data were loaded. They preceded the code.
+
+## 2. Data
+
+| Series | Source | Notes |
+|---|---|---|
+| NDX close | FRED `NASDAQ100` | Price index; no dividends; applied identically to every variant |
+| NDX OHLC | Stooq `^ndx`, fallback Yahoo `^NDX` | Parkinson range for the HAR daily variance proxy only |
+| VXN | FRED `VXNCLS` from 2001-02-02, merged with Cboe `VXN_History.csv` | Implied vol for the HAR regressor, the leg B gate and the premium test |
+| VIX | FRED `VIXCLS` | S&P comparison in the premium test |
+| S&P 500 close | Stooq `^spx`, fallback Yahoo `^GSPC` | S&P comparison only |
+| 3-month bill | FRED `DTB3` | Cash return on the unexposed fraction |
+| PUT, BXNT, BXN | Cboe daily CSVs | Switch test only |
+
+Sample start 2001-02-02 (first VXN). Evaluation start 2011-01-03 (ten-year minimum history for the long-run volatility). In-sample label 2011 to 2017, out-of-sample label 2018 onward; nothing is fitted on either, and the labels exist so that the two halves are always reported separately. Raw closes are cached and committed; caches are merged, never truncated, so a vendor's later truncation cannot change history. The sample will not be changed.
+
+## 3. Rules
+
+**Volatility measurement.** Trailing 21-day close-to-close realised variance, annualised, no mean removal. Forward target: realised volatility over t+1 to t+21.
+
+**Primary forecaster (`ewma`).** Variance = max(EWMA(λ=0.93), EWMA(λ=0.97)) of squared daily log returns, annualised (Nasdaq's truVol convention). No fitted parameters.
+
+**Alternate forecaster (`har`).** Log-HAR on the 1-, 5- and 22-day means of the daily variance proxy (Parkinson where OHLC is sane, else squared return) plus log VXN², weighted least squares with weights 1/monthly RV, refit at each month end on an expanding window whose targets are fully realised (purged by 21 days), minimum 1,000 observations. The median forecast is used (no convexity adjustment).
+
+**Long-run volatility σ_LR.** Expanding-window realised volatility of NDX, minimum ten years.
+
+**Leg A exposure.** exposure_t = min(1, σ_target,t / forecast_t) in the high state, 1 otherwise, floored at 0. Evaluated daily at the close, held over the next session. No leverage.
+
+**Primary variant.** `ewma-band-proportional-full`: forecaster ewma; high state when forecast > σ_LR; proportional cut; σ_target = σ_LR. This is min(1, σ_LR / forecast), continuous at the boundary.
+
+**Sensitivity grid (16 variants, all reported in full).**
+
+| Dimension | Values |
+|---|---|
+| forecaster | ewma, har |
+| state | band (forecast > σ_target), quintile (forecast above the 80th percentile of its own expanding distribution, three-year minimum) |
+| depth | proportional (σ_target / forecast), fixed (0.5 in the high state) |
+| target | full (σ_target = σ_LR), shrunk (σ_target = 0.8 σ_LR, the Kan-Zhou style shrinkage) |
+
+**Benchmarks.** (i) Plain scaler: min(1, σ_LR / trailing 21-day RV). (ii) Buy-and-hold.
+
+**Contract rounding.** Target contracts = weight × NAV(USD) / (2 × index level), rounded to nearest. The rounding is the no-trade band. The unrounded weight and the rounding error are reported as outcome-neutral observables. Default illustrative NAV £150,000 at 1.30 USD/GBP; the live NAV replaces it.
+
+**Leg B gate (registered, not traded).** Calm = primary forecast < σ_LR and VXN < its expanding median (three-year minimum). Used only in the switch test.
+
+**Trend gate.** Not part of this registration. If tested, it is a separate 2×2 registration.
+
+## 4. Accounting and costs
+
+r_t = w_{t-1} r^{NDX}_t + (1 − w_{t-1}) cash_t − |w_t − w_{t-1}| × 1.0 bp − w_{t-1} × 2 bp / 252.
+
+The 1.0 bp per unit turnover is above the computed 0.3 bp for MNQ (one-tick spread, about $0.61 per side commission); the 2 bp per year covers four rolls. Realised cost per trade is a monitored quantity live; the registered assumption is breached at 1.5 times.
+
+## 5. Validation design
+
+- Full-sample, in-sample-label and out-of-sample-label metrics for every variant and benchmark.
+- Stationary block bootstrap (mean block 21 days, 2,000 draws; 500 for the pairwise comparisons) for the Sharpe difference and the maximum-drawdown difference between the primary and each benchmark, one-sided.
+- Spanning regression of monthly primary excess returns on buy-and-hold excess returns, alpha with a block-bootstrap one-sided p-value.
+- Multiple testing over the grid: PSR, expected maximum Sharpe of N and N_eff noise trials (N_eff = clusters at ρ > 0.95), DSR at both counts, MinTRL, and CSCV probability of backtest overfitting with S = 16 blocks on monthly returns.
+- Forecast quality: R² of log forecast against log forward RV (identity and OLS), bias and QLIKE, for trailing RV, ewma, har and VXN.
+
+## 6. Pass criteria for leg A (primary versus plain scaler, full sample)
+
+1. Maximum drawdown lower.
+2. Daily 99 per cent expected shortfall lower.
+3. Volatility-of-volatility (standard deviation of rolling 21-day realised vol) lower.
+4. Realised volatility during reduced-exposure days, divided by the mean σ_target on those days, inside [0.75, 1.25].
+
+Sharpe, CER (γ = 5), spanning alpha, PSR, DSR and PBO are reported and are not pass criteria. A Sharpe shortfall against either benchmark does not fail the leg; a Sharpe excess does not pass it. On this sample the expected best-of-16 Sharpe from noise is about 0.36 (annualised, computed from the DSR formula), so no Sharpe criterion would be informative.
+
+## 7. Prior for live monitoring
+
+Annualised Sharpe of the primary: normal, mean equal to the full-sample backtest Sharpe after the Bonferroni haircut at N_eff trials, standard deviation equal to the cross-variant dispersion of Sharpe from the grid, floored at 0.3. Updated monthly by normal-normal conjugacy from the live record. Maximum drawdown prior: the backtest's, not haircut (Wiecki et al.: risk transfers, return does not).
+
+## 8. Incubation
+
+Six months on a paper account, starting only after (i) this registration, (ii) the account decision (a standing NDX exposure of at least £100,000, without which the rule is binary and is not run), and (iii) a broker connection with the six operational gates in section 10. The window is a falsification window. Promotion criteria, all process-based:
+
+- realised volatility within [0.75, 1.25] of target on reduced days;
+- turnover within the registered grid's range;
+- realised cost per trade within 1.5 times the assumed cost;
+- rounding-error series consistent with the backtest at the live NAV;
+- no reconciliation lock left unexplained;
+- no drawdown beyond the cutoff in section 9.
+
+A raw Sharpe shortfall over six months is not evidence and is registered as not being evidence.
+
+## 9. Sizing and kill rules
+
+- Leverage cap 1.0. At Sharpe 0.4 and 20 per cent volatility, full Kelly is 2.0×, so the cap is half Kelly; no further shrinkage is applied to the position. The `shrunk` grid variant carries the Kan-Zhou style 0.8 factor as a sensitivity.
+- Override file `state/override.json`: multiplier in [0, 1], reduce-only, no-trade. Changing it is a commit, not a code change.
+- Hard cutoff on live drawdown: 20 per cent × √max(1, months/12) (Van Hemert et al.), i.e. 20 per cent in year one, 28 at two years, 35 at three, 45 at five. A healthy Sharpe-0.5 strategy trips this with material probability; that is accepted and stated.
+- CUSUM on monthly excess return over the plain scaler, standardised by the registered target volatility, reference k = 0.25 (annualised IR units), threshold calibrated by simulation to a false alarm once per 84 months for an IR of 0.5. An alarm triggers investigation and at most a multiplier reduction, never automatic termination.
+- Process kill: any breach of the volatility, turnover or cost bands above.
+- Giacomini-Rossi forecast-breakdown test on the forecaster quarterly; a component that trips both this and the CUSUM is suspended to a registered state, not re-weighted.
+
+## 10. Operational defaults (for the paper and live stages)
+
+1. Stale-data abort: latest NDX close within four business days; no move above 8× the trailing-year mean absolute move; VXN present. Failure stops the run without a position change.
+2. Reconcile-and-lock: read broker positions and open orders first; any mismatch with `state/target.json` writes a lock and stops.
+3. Override file read before sizing.
+4. Hard limits on contracts and notional; at most one net order per instrument per run, with a deterministic client order id from date and instrument.
+5. Flat-if-unsure means submit nothing on any exception; on a missed run, hold the position and alert; never liquidate on ambiguous information.
+6. Quarterly roll is manual and diarised; it is not in the automated path.
+
+The current pipeline implements 1, 3 and the target file; 2, 4, 5 and 6 require the broker connection and are implemented at the paper stage.
+
+## 11. Premium test (gate for leg B)
+
+Carr-Wu log(RV_{t+1..t+21} / VXN_t²) on non-overlapping monthly windows from 2010-01-01, and the same for the S&P 500 with VIX. Stationary block bootstrap (mean block 3 months, 2,000 draws).
+
+Pass if, and only if:
+1. NDX mean log ratio < 0 with p < 0.05 (2010 to date);
+2. the sign holds in both sub-periods, 2010 to 2019 and 2020 to date;
+3. NDX mean log ratio ≤ 0.7 × the S&P 500's mean log ratio (the Nasdaq premium at least 70 per cent of the S&P's).
+
+The switch test on PUT, BXNT and BXN (in the index when the gate read calm at the prior month end, cash otherwise) is reported for information; it is not a pass criterion because it tests at-the-money monthly writing on a different index or a different structure.
+
+## 12. Trial log
+
+`docs/TRIAL_LOG.csv` receives one row per variant per distinct data snapshot and grid version. Any variant run outside the grid, including exploratory ones, must be appended there with its Sharpe before it is discussed. The DSR is computed from the count in that file.
+
+## 13. What would count as failure
+
+Leg A fails if any of criteria 1 to 3 in section 6 fails on the full sample, or if criterion 4 fails and the reason is not a data defect. Failure is published in `reports/backtest.md` and this document is not amended to rescue it. H-B fails on any of the three criteria in section 11, and the option leg is then not built.

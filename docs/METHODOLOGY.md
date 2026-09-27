@@ -1,28 +1,37 @@
 # Methodology and known limitations
 
-## Test design
-- **Target.** The primary target is the forward 21-day maximum drawdown of NDX (FRED NASDAQ100). The secondary target is forward 21-day realised volatility. The event target is a drawdown greater than 10% within 63 days.
-- **Split.** In-sample runs from 2009 to 2017; out-of-sample runs from 2018 onwards. Signs, windows and thresholds are fixed in `ndx/config.py` before the OOS results are read.
-- **Statistics.**
-  - The Spearman IC is computed on daily observations. Its t-statistic uses the effective sample size N/21, because the targets overlap.
-  - The incremental test uses OLS with Newey-West errors (lag 21) of the target on trailing realised volatility plus the component.
-  - AUC is reported for the event target as a description only. With roughly a dozen independent drawdown episodes it carries little statistical power.
-- **Verdict hierarchy.** Components are graded as follows:
-  - **Supported (adds information):** the OOS sign matches the pre-registered sign, the t-statistic is 2 or more, and the incremental t-statistic is 2 or more.
-  - **Supported but subsumed:** the sign matches and the t-statistic is significant, but the component adds nothing once trailing realised volatility is controlled for.
-  - **Right sign, not significant.**
-  - **Contradicted:** the sign is wrong and significant.
+The binding document is `PREREGISTRATION.md`. This note explains the choices and lists what the design cannot do.
 
-## Known limitations
-1. **Model 1 backtest is a proxy.** The backtest uses S&P 500 trailing earnings (Shiller, monthly, lagged 4 months) against the daily S&P 500 price, not NDX forward EPS. Free point-in-time NDX forward EPS does not exist. The live series fixes this going forward only.
-2. **Model 1 horizon mismatch.** Valuation is known to have weak power at a one-month horizon. A null result at 21 days does not refute it at one to three years, which is outside this framework's target.
-3. **Expected short rate.** The framework calls for SOFR futures, but free SOFR futures history is not available. The 2y Treasury yield is used instead, which embeds a term premium.
-4. **Live forward EPS.** Yahoo's `forwardEps` is next-fiscal-year consensus, not a blended 12-month figure. Fiscal years differ across constituents. Coverage is reported with each row.
-5. **Breadth.** QQEW/QQQ measures equal-weight against cap-weight performance, not the percentage of stocks above a moving average. The benefit is that it is free of survivorship bias. The drawback is that it is a relative-performance measure, not a participation count.
-6. **Credit.** Baa − 10y is investment-grade and slow-moving. ICE high-yield OAS is fetched and stored but not used as a component, because FRED's history of it is now truncated.
-7. **Model 2.**
-   - The four LLMs share training data, so their average is less diversified than four independent analysts would be.
-   - Browsing models can see the actual market move.
-   - Most daily index variance is not explained by identifiable news, so large divergence is expected on flow-driven days.
-   - There is no inference before 60 sessions, and even then the evaluation is exploratory.
-8. **Data vendor risk.** yfinance is unofficial and can break. FRED rate-limits occasionally. Every loader falls back to the committed cache, and the report's as-of date shows staleness.
+## Why volatility, not drawdown or direction
+
+At a 21-day horizon realised volatility is forecastable out of sample (HAR plus implied variance, R² about 0.5 to 0.57 on the S&P 500) whereas direction is not (the best market-timing models reach a monthly out-of-sample R² of 1 to 2 per cent). Forward maximum drawdown over 21 days is close to 1.25 × σ × √T for a driftless path, so a drawdown target is mostly a volatility target with extra noise. The forecaster is the asset; leg A is its cheapest expression.
+
+## Why an unlevered rule
+
+With no leverage above 1, every published volatility-targeting rule collapses to "cut exposure in the high state, hold full exposure otherwise", and the published alpha of the levered versions (earned by levering into calm months) is not available. The realistic claim, and the registered one, is lower drawdown, expected shortfall and volatility-of-volatility at unchanged Sharpe. Real-time evidence (Cederburg et al. 2020; DeMiguel, Martin-Utrera and Uppal 2024) gives roughly even odds that the Sharpe is slightly lower than buy-and-hold; that is why Sharpe is not a pass criterion.
+
+## Why the plain scaler is the benchmark
+
+Testing against buy-and-hold or against trailing realised volatility overstates a forecaster's incremental value. The honest comparison is a rule with the same cap and the same target that uses no forecast at all.
+
+## Why the grid is closed
+
+Sixteen registered variants with one primary, all reported. On 15 years of monthly data the expected best-of-16 Sharpe from noise is about 0.36 annualised; any Sharpe-based pass criterion would select noise. The trial log makes the deflated Sharpe a reproducible number.
+
+## Inference
+
+- Overlapping daily targets: descriptive R² only; inference uses a stationary block bootstrap (mean block 21 days) and monthly aggregation.
+- Multiple testing: PSR, DSR at N and at the clustered effective N, MinTRL, and CSCV probability of backtest overfitting (S = 16).
+- Comparisons: paired block bootstrap of Sharpe and maximum-drawdown differences; spanning alpha with a bootstrap one-sided p-value.
+
+## Limitations
+
+1. **Price index, no dividends.** Applied equally to all variants. A futures implementation earns price return plus the dividend-financing differential; the difference is small at 1x and identical across variants.
+2. **Close-to-close execution.** Weights decided at the cash close are assumed executed at that close. MNQ trades until 17:00 ET, so this is feasible, and live slippage is monitored.
+3. **Contract granularity.** At £50,000 the rule is binary; at £150,000 it moves in steps of about 30 per cent; a no-trade band finer than one contract exists only near £500,000. The rounding error is reported, not hidden.
+4. **Fast crashes.** Any rule that reads last month's volatility misses a five-week crash such as February to March 2020 in large part. The registered prior is a near-index loss in a gap and a 30 to 40 per cent drawdown in a slow bear.
+5. **HAR forecaster.** Expanding-window refits are causal but the specification (lags, weights, regressors) was chosen from the literature, not searched; it is the alternate, not the primary.
+6. **Premium test.** The Carr-Wu log ratio measures the variance premium across all strikes, not the P&L of a 30-delta put; it is a gate, not a strategy test. VXN begins in 2001 and the test starts in 2010.
+7. **No broker connection.** The pipeline writes a target, not an order. Reconcile-and-lock, order idempotency and flat-if-unsure are implemented at the paper stage with the broker API.
+8. **Data vendors.** yfinance is rate-limited from cloud addresses; Stooq is primary for OHLC and Yahoo the fallback; FRED supplies closes and rates. Every loader falls back to the committed cache, and the report's as-of date shows staleness.
+9. **Tax and regulation.** MNQ is a Section 1256 contract for a US person and a section 143 financial future for UK CGT; the year-end marks differ (31 December and 5 April). These are flags for professional advice, not conclusions.

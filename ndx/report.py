@@ -7,170 +7,198 @@ import numpy as np
 import pandas as pd
 
 from . import config as C
-from . import model2
+from . import lega
 
 
 def _f(x, nd=2, pct=False):
-    if x is None or (isinstance(x, float) and np.isnan(x)):
-        return "n/a"
-    return f"{x:.{nd}f}{'%' if pct else ''}"
+    try:
+        if x is None or (isinstance(x, float) and np.isnan(x)):
+            return "n/a"
+        if pct:
+            return f"{100 * x:.{nd}f}%"
+        return f"{x:.{nd}f}"
+    except Exception:  # noqa: BLE001
+        return str(x)
 
 
-def _pctile(s: pd.Series, window: int = 252) -> float:
-    s = s.dropna()
-    if len(s) < 20:
-        return np.nan
-    tail = s.iloc[-window:]
-    return float((tail <= tail.iloc[-1]).mean() * 100)
+# ------------------------------------------------------------------ latest
+def latest_state(panel, f, weights, gate, nav_gbp) -> dict:
+    asof = f.dropna(subset=["fc_ewma", "sigma_lr"]).index[-1]
+    prim = lega.variant_id(C.PRIMARY)
+    w = weights[prim]
+    ctr = lega.contracts(w, panel["ndx"], nav_gbp)
+    row = dict(
+        asof=asof.date().isoformat(), ndx=float(panel.loc[asof, "ndx"]),
+        vxn=float(panel.loc[asof, "vxn"]) if "vxn" in panel and pd.notna(panel.loc[asof, "vxn"]) else None,
+        rv21=float(f.loc[asof, "rv21"]), fc_ewma=float(f.loc[asof, "fc_ewma"]),
+        fc_har=float(f.loc[asof, "fc_har"]) if pd.notna(f.loc[asof, "fc_har"]) else None,
+        sigma_lr=float(f.loc[asof, "sigma_lr"]),
+        state_high=bool(f.loc[asof, "fc_ewma"] > f.loc[asof, "sigma_lr"]),
+        weight=float(w.loc[asof]), weight_plain=float(weights["bench-plain-scaler"].loc[asof]),
+        nav_gbp=nav_gbp, contracts=int(ctr.loc[asof, "contracts"]),
+        target_contracts=float(ctr.loc[asof, "target_contracts"]),
+        implied_weight=float(ctr.loc[asof, "implied_weight"]),
+        gate_calm=(None if pd.isna(gate.loc[asof]) else bool(gate.loc[asof] >= 0.5)),
+        weight_1m_ago=float(w.shift(21).loc[asof]) if pd.notna(w.shift(21).loc[asof]) else None,
+    )
+    return row
 
 
-RAW_FOR = {
-    "m1_ey_minus_2y": ("ey_minus_2y", "pp"), "m1_ey_minus_real10": ("ey_minus_real10", "pp"),
-    "m3_credit_level": ("baa10y", "pp"), "m3_credit_change": ("baa10y_chg", "pp"),
-    "m3_rates_change": ("dgs2_chg", "pp"), "m3_vol_level": ("vxn", ""),
-    "m3_vol_term": ("vix_term", "x"), "m3_breadth": ("breadth_chg", "log"),
-}
-
-
-def state_label(z: float) -> str:
-    if np.isnan(z):
-        return "n/a"
-    if z >= 1:
-        return "Fragile"
-    if z >= 0.5:
-        return "Elevated"
-    if z <= -1:
-        return "Robust"
-    if z <= -0.5:
-        return "Supportive"
-    return "Neutral"
-
-
-def latest(panel, raw, z, live1, div) -> dict:
-    asof = z.dropna(subset=["m3_vol_level"]).index[-1]
-    comps = []
-    for c, meta in C.COMPONENTS.items():
-        rc, unit = RAW_FOR[c]
-        zv = float(z.loc[asof, c]) if not np.isnan(z.loc[asof, c]) else np.nan
-        comps.append(dict(component=c, model=meta["model"], label=meta["label"],
-                          raw=float(raw.loc[asof, rc]) if pd.notna(raw.loc[asof, rc]) else None,
-                          unit=unit, z=None if np.isnan(zv) else zv,
-                          z_1m_ago=float(z[c].shift(21).loc[asof]) if pd.notna(z[c].shift(21).loc[asof]) else None,
-                          pctile_1y=_pctile(z[c].loc[:asof]), state=state_label(zv),
-                          note=meta.get("note", "")))
-    m1, m3 = float(z.loc[asof, "model1_mean"]), float(z.loc[asof, "model3_mean"])
-    disagree = (not np.isnan(m1) and not np.isnan(m3) and abs(m1 - m3) >= 1 and np.sign(m1) != np.sign(m3))
-    last_div = None
-    if not div.empty:
-        d = div.dropna(subset=["actual_pct"])
-        if len(d):
-            r = d.iloc[-1]
-            last_div = {k: (None if pd.isna(v) else float(v)) for k, v in r.items()}
-            last_div["session_date"] = d.index[-1].date().isoformat()
-    return dict(asof=asof.date().isoformat(), ndx=float(panel.loc[asof, "ndx"]),
-                trailing_rv=float(z.loc[asof, "trailing_rv"]), components=comps,
-                model1_mean=m1, model3_mean=m3, models_disagree=bool(disagree),
-                model1_live=live1, model2_status=model2.status(div), model2_last=last_div)
-
-
-def write_latest(st: dict) -> None:
-    L = [f"# NDX Three-Model Framework: {st['asof']}", "",
-         f"NDX {st['ndx']:,.0f}; trailing 21d realised vol {st['trailing_rv']*100:.1f}%.", "",
-         "Orientation: every z-score is built so that **higher = more fragile**. "
-         "States: z ≥ 1 Fragile, ≥ 0.5 Elevated, ≤ -0.5 Supportive, ≤ -1 Robust.", "",
-         "| Model | Component | Raw | z | z 1m ago | 1y pctile | State |",
-         "|---|---|---|---|---|---|---|"]
-    for c in st["components"]:
-        L.append(f"| {c['model']} | {c['label']} | {_f(c['raw'], 3)} {c['unit']} | {_f(c['z'])} | "
-                 f"{_f(c['z_1m_ago'])} | {_f(c['pctile_1y'], 0)} | {c['state']} |")
-    L += ["", f"**Model 1 mean z:** {_f(st['model1_mean'])} ({state_label(st['model1_mean'])})  ",
-          f"**Model 3 mean z:** {_f(st['model3_mean'])} ({state_label(st['model3_mean'])})  ",
-          f"**Models disagree:** {'YES: treat any single reading with caution' if st['models_disagree'] else 'no'}", ""]
-    lv = st.get("model1_live")
-    L += ["## Model 1, live NDX forward earnings yield", ""]
-    if lv:
-        L.append(f"Forward EY {_f(lv.get('ey_fwd'))}% (coverage {_f(100*lv.get('coverage_ey_fwd', np.nan), 0)}% of cap); "
-                 f"minus 2y UST {_f(lv.get('spread_2y'))} pp; minus 10y TIPS {_f(lv.get('spread_real10'))} pp. "
-                 "This series is accumulating; the backtest uses the S&P 500 trailing-EY proxy.")
-    else:
-        L.append("Not captured this run.")
-    L += ["", "## Model 2, LLM fair-value divergence", "", st["model2_status"]]
-    if st.get("model2_last"):
-        d = st["model2_last"]
-        L.append(f"Last session {d['session_date']}: actual {_f(d['actual_pct'])}%, consensus "
-                 f"{_f(d['consensus_all'])}% ({int(d['n_llms'] or 0)} LLMs, {int(d['n_browsed'] or 0)} browsed), "
-                 f"divergence {_f(d['divergence'])} pp; clean-only divergence {_f(d['divergence_clean'])} pp.")
-    L += ["", "See [backtest.md](backtest.md) for whether each component has earned its place."]
+def write_latest(st: dict, gate_problems: list[str], override: dict) -> None:
+    L = [f"# Leg A target position: {st['asof']}", ""]
+    if gate_problems:
+        L += ["**DATA GATE FAILED. No position change today.**", ""] + [f"- {p}" for p in gate_problems] + [""]
+    L += [
+        f"NDX {st['ndx']:,.0f}; VXN {_f(st['vxn'], 1)}; trailing 21d RV {_f(st['rv21'], 1, True)}; "
+        f"EWMA forecast {_f(st['fc_ewma'], 1, True)}; HAR forecast {_f(st['fc_har'], 1, True)}; "
+        f"long-run vol {_f(st['sigma_lr'], 1, True)}.", "",
+        f"State: **{'HIGH volatility (exposure reduced)' if st['state_high'] else 'normal (full exposure)'}**  ",
+        f"Registered weight (primary rule): **{_f(st['weight'], 3)}** (plain scaler would be {_f(st['weight_plain'], 3)}; "
+        f"one month ago {_f(st['weight_1m_ago'], 3)})  ",
+        f"At NAV £{st['nav_gbp']:,.0f}: target {_f(st['target_contracts'], 2)} contracts, "
+        f"**hold {st['contracts']} MNQ** (implied weight {_f(st['implied_weight'], 3)}).", "",
+        f"Override multiplier in force: {override.get('multiplier', 1.0)}; reduce-only: {override.get('reduce_only', False)}; "
+        f"no-trade: {override.get('no_trade', False)}.", "",
+        f"Leg B gate (not traded): {'CALM' if st['gate_calm'] else ('NOT CALM' if st['gate_calm'] is not None else 'n/a')}.", "",
+        "This is a target, not an order. No broker is connected. The paper-trading stage starts only after the "
+        "pre-registration is committed and the account decision is taken; see docs/PREREGISTRATION.md.",
+        "", "See [backtest.md](backtest.md), [premium.md](premium.md) and [forecast_quality.md](forecast_quality.md).",
+    ]
     (C.REPORTS / "latest.md").write_text("\n".join(L) + "\n")
 
 
-def write_backtest(ev: pd.DataFrame, tg: pd.DataFrame) -> None:
-    oos = tg.loc[C.OOS_START:].dropna(subset=["fwd_maxdd_21"])
-    L = ["# Backtest: does each component predict NDX fragility?", "",
-         f"Primary target: forward {C.TARGET_HORIZON}-day maximum drawdown of NDX. Secondary: forward "
-         f"{C.TARGET_HORIZON}-day realised volatility; event: >{C.EVENT_DRAWDOWN:.0%} drawdown within "
-         f"{C.EVENT_HORIZON} days.", "",
-         f"In-sample {C.START[:4]}-{C.IS_END[:4]}; out-of-sample {C.OOS_START[:4]}-"
-         f"{oos.index[-1].date() if len(oos) else 'n/a'}. Expected signs are pre-registered in `ndx/config.py`.", "",
-         "IC = Spearman rank correlation with the target; t uses effective N = N / 21 for overlap. "
-         "Inc. t = Newey-West t-stat of the component after controlling for trailing 21d realised vol. "
-         "AUC = ability to rank >10% drawdown episodes (0.5 = none).", "",
-         "## Out-of-sample (the test that counts)", ""]
-    for per in ("OOS", "IS"):
-        if per == "IS":
-            L += ["", "## In-sample", ""]
-        L += ["| Component | IC maxDD | t | Inc. t | IC fwd RV | Inc. t RV | AUC event | Verdict |",
-              "|---|---|---|---|---|---|---|---|"]
-        for _, r in ev[ev.period == per].iterrows():
-            L.append(f"| {r['label']} | {_f(r['ic_fwd_maxdd_21'])} | {_f(r['t_fwd_maxdd_21'], 1)} | "
-                     f"{_f(r['inc_t_fwd_maxdd_21'], 1)} | {_f(r['ic_fwd_rv_21'])} | {_f(r['inc_t_fwd_rv_21'], 1)} | "
-                     f"{_f(r['auc_event_dd_63'])} | {r['verdict']} |")
-    L += ["", "## Out-of-sample: mean forward 21d max drawdown by component quintile", "",
-          "| Component | Q1 (least fragile) | Q2 | Q3 | Q4 | Q5 (most fragile) |", "|---|---|---|---|---|---|"]
-    for _, r in ev[ev.period == "OOS"].iterrows():
-        L.append(f"| {r['label']} | " + " | ".join(_f(100 * q, 1, True) for q in r["q_maxdd"]) + " |")
-    L += ["", "## Reading this table", "",
-          "- A component earns its place only if the OOS sign matches the pre-registered sign, it is "
-          "significant, and it survives the realised-vol control. VXN will almost certainly predict forward "
-          "realised vol; the question is whether it adds anything beyond trailing realised vol.",
-          "- Model 1 in this backtest is an S&P 500 trailing earnings-yield proxy, not NDX forward EY. "
-          "Valuation typically has little power at a 21-day horizon; a null here is not evidence against it "
-          "at 1-3 year horizons, which this framework does not test.",
-          "- Do not change signs, windows or thresholds in response to this table without logging it in "
-          "`docs/DECISIONS.md`; doing so turns the OOS period into in-sample."]
+# ------------------------------------------------------------------ backtest
+def write_backtest(table: pd.DataFrame, comp: dict, mt: dict, fq: pd.DataFrame, pass_eval: dict) -> None:
+    prim = lega.variant_id(C.PRIMARY)
+    L = ["# Leg A backtest", "",
+         f"Sample {C.EVAL_START} onward on the Nasdaq-100 price index; cash earns the 3-month bill; "
+         f"cost {C.COST_BP_PER_TURNOVER} bp per unit turnover plus {C.ROLL_COST_BP_PER_YEAR} bp/yr roll. "
+         f"Primary variant `{prim}`. Benchmarks: plain 1/σ scaler on trailing 21-day RV with the same cap, and buy-and-hold.", "",
+         "## Pass criteria (registered): primary vs plain scaler, full sample", ""]
+    for k, v in pass_eval.items():
+        L.append(f"- {k}: **{v}**")
+    L += ["", "## Volatility forecast quality (log forecast vs log forward 21-day RV)", "",
+          "| Forecaster | n | R² identity | R² OLS | slope | bias (log) | QLIKE |", "|---|---|---|---|---|---|---|"]
+    for _, r in fq.iterrows():
+        L.append(f"| {r['forecaster']} | {r['n']} | {_f(r['r2_identity'], 3)} | {_f(r['r2_ols'], 3)} | "
+                 f"{_f(r['slope'], 2)} | {_f(r['bias_log'], 3)} | {_f(r['qlike'], 3)} |")
+    for per in ("full", "OOS", "IS"):
+        L += ["", f"## {per}", "",
+              "| Variant | Ann ret | Vol | Sharpe | MaxDD | ES99 (d) | Vol-of-vol | CER γ=5 | Avg exp | Turnover | Real/target (reduced) |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
+        t = table[table.period == per]
+        order = [prim] + [v for v in t.variant if v.startswith("bench")] + [v for v in t.variant if v != prim and not v.startswith("bench")]
+        for v in order:
+            r = t[t.variant == v]
+            if r.empty:
+                continue
+            r = r.iloc[0]
+            L.append(f"| {'**' + v + '**' if v == prim else v} | {_f(r['ann_return'], 1, True)} | {_f(r['ann_vol'], 1, True)} | "
+                     f"{_f(r['sharpe'])} | {_f(r['max_dd'], 1, True)} | {_f(r['es99_daily'], 2, True)} | "
+                     f"{_f(r['vol_of_vol'], 3)} | {_f(r['cer_gamma5'], 1, True)} | {_f(r.get('avg_exposure'), 2)} | "
+                     f"{_f(r.get('turnover_per_year'), 2)} | {_f(r.get('realised_to_target_reduced'), 2)} |")
+    c = comp.get(prim, {})
+    L += ["", "## Primary vs benchmarks (stationary block bootstrap, full sample)", ""]
+    if c:
+        L += [f"- Sharpe minus plain scaler: {_f(c['vs_plain_sharpe']['diff'])} "
+              f"[{_f(c['vs_plain_sharpe']['ci_lo'])}, {_f(c['vs_plain_sharpe']['ci_hi'])}], one-sided p {_f(c['vs_plain_sharpe']['p_one_sided'], 3)}",
+              f"- MaxDD minus plain scaler: {_f(c['vs_plain_maxdd']['diff'], 1, True)} "
+              f"[{_f(c['vs_plain_maxdd']['ci_lo'], 1, True)}, {_f(c['vs_plain_maxdd']['ci_hi'], 1, True)}], p(improves) {_f(c['vs_plain_maxdd']['p_lt_zero'], 3)}",
+              f"- Sharpe minus buy-and-hold: {_f(c['vs_bh_sharpe']['diff'])} "
+              f"[{_f(c['vs_bh_sharpe']['ci_lo'])}, {_f(c['vs_bh_sharpe']['ci_hi'])}], one-sided p {_f(c['vs_bh_sharpe']['p_one_sided'], 3)}"]
+        sa = c.get("spanning_vs_bh", {})
+        if sa:
+            L.append(f"- Spanning alpha vs buy-and-hold: {_f(sa['alpha_annual'], 2, True)}/yr "
+                     f"[{_f(sa['ci_lo'], 2, True)}, {_f(sa['ci_hi'], 2, True)}], one-sided p {_f(sa['p_one_sided'], 3)} ({sa['n_months']} months)")
+    L += ["", "## Multiple testing (registered grid)", "",
+          f"- Variants: {mt['n_variants']}; effective (clustered at ρ>0.95): {mt['n_effective']}; months: {mt['n_months']}",
+          f"- Primary Sharpe {_f(mt['primary_sharpe_annual'])}; best variant `{mt['best_variant']}` at {_f(mt['best_sharpe_annual'])}",
+          f"- Expected max Sharpe from noise: {_f(mt['expected_max_sharpe_annual_N'])} at N={mt['n_variants']}, "
+          f"{_f(mt['expected_max_sharpe_annual_Neff'])} at N={mt['n_effective']}",
+          f"- PSR (primary vs 0): {_f(mt['psr_primary'], 3)}; DSR at N: {_f(mt['dsr_primary_N'], 3)}; DSR at N_eff: {_f(mt['dsr_primary_Neff'], 3)}",
+          f"- MinTRL to reject zero skill at 95%: {_f(mt['min_trl_years_primary'], 1)} years",
+          f"- CSCV: PBO {_f(mt['cscv']['pbo'], 3)} over {mt['cscv']['n_splits']} splits; degradation slope {_f(mt['cscv']['degradation_slope'], 2)}; "
+          f"P(OOS<0) {_f(mt['cscv']['p_oos_below_zero'], 3)}", "",
+          "Sharpe is reported, not used as the pass criterion: on this sample the best of 16 noise variants would show a Sharpe "
+          "near the expected-max figure above. The pass criteria are the risk metrics at the top of this page."]
     (C.REPORTS / "backtest.md").write_text("\n".join(L) + "\n")
 
 
-def charts(panel, z) -> None:
+# ------------------------------------------------------------------ premium
+def write_premium(pt: dict) -> None:
+    L = ["# Nasdaq-100 variance premium test (gate for leg B)", "",
+         "Carr-Wu log(RV/IV²) on non-overlapping monthly windows; negative = premium to the seller. "
+         "Stationary block bootstrap, 2,000 draws.", ""]
+    if pt.get("notes"):
+        L += [f"- {n}" for n in pt["notes"]] + [""]
+    if pt.get("rows"):
+        L += ["| Series | Period | n | Mean | 95% CI | p(mean<0) | Share negative | Worst month | Best month |",
+              "|---|---|---|---|---|---|---|---|---|"]
+        for r in pt["rows"]:
+            L.append(f"| {r['series']} | {r['period']} | {r['n']} | {_f(r['mean'], 3)} | [{_f(r['ci_lo'], 3)}, {_f(r['ci_hi'], 3)}] | "
+                     f"{_f(r['p_mean_lt_zero'], 3)} | {_f(r['share_negative'], 2)} | {_f(r['worst'], 2)} | {_f(r['best'], 2)} |")
+    L += ["", "## Registered criteria", ""]
+    for k, v in pt.get("criteria", {}).items():
+        L.append(f"- {k}: **{v}**")
+    L += ["", f"## Verdict: **{'PASS' if pt.get('pass') else ('FAIL' if pt.get('pass') is False else 'UNDETERMINED')}**", ""]
+    if pt.get("switch"):
+        L += ["## Switch test on Cboe option-writing indices (gate read at prior month end)", "",
+              "| Index | Switched Sharpe | Unconditioned Sharpe | Switched MaxDD | Unconditioned MaxDD | ΔMaxDD [95% CI] | p(improves) | Share on |",
+              "|---|---|---|---|---|---|---|---|"]
+        for name, s in pt["switch"].items():
+            L.append(f"| {name.upper()} | {_f(s['switched']['sharpe'])} | {_f(s['unconditioned']['sharpe'])} | "
+                     f"{_f(s['switched']['max_dd'], 1, True)} | {_f(s['unconditioned']['max_dd'], 1, True)} | "
+                     f"{_f(s['maxdd_diff_boot']['diff'], 1, True)} [{_f(s['maxdd_diff_boot']['ci_lo'], 1, True)}, {_f(s['maxdd_diff_boot']['ci_hi'], 1, True)}] | "
+                     f"{_f(s['maxdd_diff_boot']['p_lt_zero'], 3)} | {_f(s['switched']['share_on'], 2)} |")
+    (C.REPORTS / "premium.md").write_text("\n".join(L) + "\n")
+
+
+# ------------------------------------------------------------------ charts and json
+def charts(panel, f, weights, rets) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    tail = z.loc[z.index[-1] - pd.DateOffset(years=3):]
-    fig, axes = plt.subplots(3, 1, figsize=(11, 10), sharex=True,
-                             gridspec_kw=dict(height_ratios=[1.2, 1, 1]))
-    axes[0].plot(panel.loc[tail.index, "ndx"], color="#1f3b73", lw=1.2)
-    axes[0].set_title("Nasdaq-100")
-    for ax, cols, title in ((axes[1], [c for c in C.COMPONENTS if c.startswith("m1_")] + ["model1_mean"], "Model 1: valuation (z, higher = more fragile)"),
-                            (axes[2], [c for c in C.COMPONENTS if c.startswith("m3_")] + ["model3_mean"], "Model 3: conditions (z, higher = more fragile)")):
-        for c in cols:
-            ax.plot(tail[c], lw=2.2 if c.endswith("mean") else 0.9,
-                    color="black" if c.endswith("mean") else None,
-                    label=C.COMPONENTS.get(c, {}).get("label", c))
-        ax.axhline(0, color="grey", lw=0.6)
-        ax.axhspan(1, 4, color="#d9534f", alpha=0.06)
-        ax.set_ylim(-3.5, 3.5)
-        ax.set_title(title)
-        ax.legend(fontsize=7, ncol=3, loc="upper left")
+    prim = lega.variant_id(C.PRIMARY)
+    start = f.index[-1] - pd.DateOffset(years=5)
+    fig, ax = plt.subplots(3, 1, figsize=(11, 10), sharex=True, gridspec_kw=dict(height_ratios=[1.2, 1, 1]))
+    ax[0].plot(panel["ndx"].loc[start:], color="#1f3b73", lw=1.2)
+    ax[0].set_title("Nasdaq-100")
+    ax[1].plot(100 * f["rv21"].loc[start:], lw=0.8, label="trailing 21d RV")
+    ax[1].plot(100 * f["fc_ewma"].loc[start:], lw=1.2, label="EWMA forecast (primary)")
+    ax[1].plot(100 * f["fc_har"].loc[start:], lw=0.8, label="HAR+VXN forecast")
+    ax[1].plot(100 * f["sigma_lr"].loc[start:], lw=1.0, color="black", ls="--", label="long-run vol")
+    if "vxn" in f:
+        ax[1].plot(100 * f["vxn"].loc[start:], lw=0.6, color="grey", label="VXN")
+    ax[1].set_title("Volatility (annualised, %)")
+    ax[1].legend(fontsize=7, ncol=3, loc="upper left")
+    ax[2].plot(weights[prim].loc[start:], lw=1.2, color="black", label="primary weight")
+    ax[2].plot(weights["bench-plain-scaler"].loc[start:], lw=0.8, color="grey", label="plain scaler")
+    ax[2].set_ylim(0, 1.05)
+    ax[2].set_title("Leg A exposure")
+    ax[2].legend(fontsize=7, loc="lower left")
     fig.tight_layout()
-    fig.savefig(C.REPORTS / "components.png", dpi=110)
+    fig.savefig(C.REPORTS / "lega.png", dpi=110)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(11, 5))
+    for col, lw, color in ((prim, 1.4, "black"), ("bench-plain-scaler", 0.9, "grey"), ("bench-buy-hold", 0.9, "#1f3b73")):
+        x = (1 + rets[col].dropna()).cumprod()
+        ax.plot(x, lw=lw, color=color, label=col)
+    ax.set_yscale("log")
+    ax.set_title("Cumulative growth of 1 (log scale)")
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(C.REPORTS / "equity.png", dpi=110)
     plt.close(fig)
 
 
-def write_json(st: dict, ev: pd.DataFrame, z: pd.DataFrame) -> None:
-    hist = z.loc[z.index[-1] - pd.DateOffset(years=5):, list(C.COMPONENTS) + ["model1_mean", "model3_mean"]]
-    ev2 = ev.copy()
-    ev2["q_maxdd"] = ev2["q_maxdd"].apply(lambda q: [None if pd.isna(x) else float(x) for x in q])
-    payload = dict(latest=st, backtest=json.loads(ev2.to_json(orient="records")),
+def write_json(st: dict, table: pd.DataFrame, mt: dict, pt: dict, f: pd.DataFrame, weights: pd.DataFrame) -> None:
+    prim = lega.variant_id(C.PRIMARY)
+    hist = pd.DataFrame({"weight": weights[prim], "plain": weights["bench-plain-scaler"],
+                         "fc_ewma": f["fc_ewma"], "sigma_lr": f["sigma_lr"], "rv21": f["rv21"]})
+    hist = hist.loc[hist.index[-1] - pd.DateOffset(years=5):]
+    payload = dict(latest=st, backtest=json.loads(table.to_json(orient="records")), multiple_testing=mt,
+                   premium={k: v for k, v in pt.items() if k != "switch"},
                    history=dict(dates=[d.date().isoformat() for d in hist.index],
-                                series={c: [None if pd.isna(v) else round(float(v), 3) for v in hist[c]] for c in hist}))
+                                series={c: [None if pd.isna(v) else round(float(v), 4) for v in hist[c]] for c in hist}))
     (C.REPORTS / "dashboard.json").write_text(json.dumps(payload, default=lambda o: None, indent=1))

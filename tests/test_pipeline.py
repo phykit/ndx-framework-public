@@ -2,135 +2,208 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ndx import config as C
-from ndx import features, model2, target
+from ndx import backtest, config as C, data, lega, premium, stats as S, volforecast as V
 
 
-def synthetic_panel(n=3000, seed=0):
+def synthetic_panel(n=6000, seed=0):
+    """GARCH-like regime-switching returns with an implied vol that carries a
+    premium over realised, so the premium test has something to find."""
     rng = np.random.default_rng(seed)
-    idx = pd.bdate_range("2005-01-03", periods=n)
-    vol = 0.01 + 0.01 * (np.sin(np.arange(n) / 200) > 0.7)
-    ndx = 1000 * np.exp(np.cumsum(rng.normal(0.0003, vol)))
+    idx = pd.bdate_range("2001-02-02", periods=n)
+    vol = np.empty(n)
+    v = 0.18
+    for i in range(n):
+        v = 0.97 * v + 0.03 * (0.16 if (i // 400) % 3 else 0.35) + rng.normal(0, 0.005)
+        vol[i] = max(v, 0.08)
+    r = rng.normal(0.0004, vol / np.sqrt(252))
+    ndx = 1500 * np.exp(np.cumsum(r))
     p = pd.DataFrame(index=idx)
     p["ndx"] = ndx
-    p["qqq"] = ndx / 40
-    p["qqew"] = p["qqq"] * np.exp(np.cumsum(rng.normal(0, 0.003, n)))
-    p["spx"] = ndx / 5
-    p["sp500_earnings"] = 60 + np.cumsum(rng.normal(0, 0.05, n))
-    for k, lvl in dict(dgs2=2, dgs10=3, dfii10=0.5, baa10y=2, hy_oas=4).items():
-        p[k] = lvl + np.cumsum(rng.normal(0, 0.02, n))
-    p["vix"] = 15 + 1000 * vol + rng.normal(0, 1, n)
+    p["ndx_high"] = ndx * (1 + np.abs(rng.normal(0, vol / np.sqrt(252) * 0.6)))
+    p["ndx_low"] = ndx * (1 - np.abs(rng.normal(0, vol / np.sqrt(252) * 0.6)))
+    p["ndx_open"] = ndx
+    p["vxn"] = 100 * vol * 1.15 + rng.normal(0, 1, n)          # 15% premium
+    p["spx"] = 1000 * np.exp(np.cumsum(r * 0.8))
+    p["vix"] = 100 * vol * 0.8 * 1.20 + rng.normal(0, 1, n)    # 20% premium
     p["vix3m"] = p["vix"] + 1
-    p["vxn"] = p["vix"] * 1.2
+    p["tbill"] = 2.0
+    p["put"] = 100 * np.exp(np.cumsum(r * 0.4 + 0.0001))
     return p
 
 
-def test_forward_max_drawdown_known_path():
-    s = pd.Series([100, 110, 99, 105, 120, 120.0])
-    dd = target.forward_max_drawdown(s, 2)
-    # from t=0 path 100,110,99 -> peak 110, trough 99 -> 10%
-    assert dd.iloc[0] == pytest.approx(0.10)
-    # from t=2 path 99,105,120 -> no decline
-    assert dd.iloc[2] == pytest.approx(0.0)
-    assert dd.iloc[-2:].isna().all()
+@pytest.fixture(scope="module")
+def panel():
+    return synthetic_panel()
 
 
-def test_forward_rv_uses_future_returns_only():
-    s = pd.Series(np.exp(np.cumsum(np.r_[0, np.ones(9) * 0.01, np.array([0.05, -0.05] * 5)])))
-    rv = target.forward_rv(s, 3)
-    r = np.log(s).diff()
-    assert rv.iloc[2] == pytest.approx(r.iloc[3:6].std() * np.sqrt(252))
-    assert rv.iloc[-3:].isna().all()
+@pytest.fixture(scope="module")
+def fc(panel):
+    return V.forecasts(panel)
 
 
-def test_components_are_causal():
-    p = synthetic_panel()
-    cut = p.index[2000]
-    z1 = features.components(p)
-    p2 = p.copy()
-    p2.loc[p2.index > cut] *= 1.7          # change the future
-    z2 = features.components(p2)
-    pd.testing.assert_frame_equal(z1.loc[:cut], z2.loc[:cut])
+# ------------------------------------------------------------ causality
+def test_forecasts_are_causal(panel):
+    cut = panel.index[4000]
+    f1 = V.forecasts(panel)
+    p2 = panel.copy()
+    p2.loc[p2.index > cut, ["ndx", "ndx_high", "ndx_low", "vxn"]] *= 1.5
+    f2 = V.forecasts(p2)
+    for col in ("rv21", "fc_ewma", "fc_har", "sigma_lr"):
+        pd.testing.assert_series_equal(f1[col].loc[:cut], f2[col].loc[:cut], check_names=False)
 
 
-def test_targets_do_not_depend_on_past_beyond_t():
-    p = synthetic_panel()
-    t1 = target.targets(p["ndx"])
-    p2 = p["ndx"].copy()
-    p2.iloc[:1000] *= 0.5                   # change the past
-    t2 = target.targets(p2)
-    pd.testing.assert_frame_equal(t1.iloc[1000:], t2.iloc[1000:])
+def test_forward_target_uses_future_only(panel):
+    t1 = V.forward_realised_vol(panel["ndx"])
+    p2 = panel["ndx"].copy()
+    p2.iloc[:2000] *= 0.5
+    t2 = V.forward_realised_vol(p2)
+    pd.testing.assert_series_equal(t1.iloc[2000:], t2.iloc[2000:])
+    assert t1.iloc[-C.H:].isna().all()
 
 
-BODY = """### Session date
-
-2026-09-25
-
-### Claude reply
-
-```json
-{"session_date": "2026-09-25", "fair_value_change_pct": -0.4, "confidence": "medium",
- "used_web_search": false, "drivers": [{"item": "PCE above consensus", "contribution_pct": -0.4}]}
-```
-
-### Gemini reply
-
-0.2
-
-### Perplexity reply
-
-{"fair_value_change_pct": -0.1, "used_web_search": true, "drivers": []}
-
-### Copilot reply
-
-_No response_
-
-### Web search used
-
-- [ ] claude
-- [X] gemini
-- [ ] perplexity
-- [ ] copilot
-"""
+def test_weights_are_causal(panel, fc):
+    w1 = lega.all_weights(fc)
+    cut = panel.index[4000]
+    p2 = panel.copy()
+    p2.loc[p2.index > cut, ["ndx", "ndx_high", "ndx_low", "vxn"]] *= 1.5
+    w2 = lega.all_weights(V.forecasts(p2))
+    pd.testing.assert_frame_equal(w1.loc[:cut], w2.loc[:cut])
 
 
-def test_parse_issue():
-    rows = {r["llm"]: r for r in model2.parse_issue(BODY, 7)}
-    assert set(rows) == {"claude", "gemini", "perplexity"}
-    assert rows["claude"]["fv_pct"] == -0.4 and not rows["claude"]["used_web_search"]
-    assert rows["gemini"]["fv_pct"] == 0.2 and rows["gemini"]["used_web_search"]
-    assert rows["perplexity"]["used_web_search"]
+# ------------------------------------------------------------ rule semantics
+def test_primary_rule_is_min_one_target_over_forecast(fc):
+    w = lega.exposure(fc, C.PRIMARY)
+    d = fc.dropna(subset=["fc_ewma", "sigma_lr"])
+    expected = (d["sigma_lr"] / d["fc_ewma"]).clip(upper=1.0)
+    np.testing.assert_allclose(w.reindex(d.index).values, expected.values, atol=1e-12)
+    assert (w.dropna() <= 1.0).all() and (w.dropna() >= 0).all()
 
 
-def test_ingest_replaces_resubmission(tmp_path, monkeypatch):
-    monkeypatch.setattr(model2, "LOG", tmp_path / "log.csv")
-    model2.ingest(BODY, 1)
-    model2.ingest(BODY.replace("-0.4, \"confidence\"", "-0.9, \"confidence\""), 2)
-    lg = pd.read_csv(tmp_path / "log.csv")
-    assert len(lg) == 3
-    assert lg.loc[lg.llm == "claude", "fv_pct"].item() == -0.9
+def test_grid_has_16_variants_and_primary_present():
+    g = lega.grid()
+    assert len(g) == 16
+    assert any(v == C.PRIMARY for v in g)
 
 
-def test_end_to_end_offline(tmp_path, monkeypatch):
+def test_contract_rounding(fc, panel):
+    w = lega.exposure(fc, C.PRIMARY)
+    c = lega.contracts(w, panel["ndx"], nav_gbp=150_000)
+    ok = c.dropna()
+    assert (ok["contracts"] == ok["contracts"].round()).all()
+    assert (ok["rounding_error"].abs() <= 0.5 * C.MNQ_MULTIPLIER * panel["ndx"].reindex(ok.index) / (150_000 * C.GBPUSD_ILLUSTRATIVE) + 1e-9).all()
+
+
+def test_ewma_forecast_tracks_regimes(panel, fc):
+    d = fc.dropna(subset=["fc_ewma", "fwd_rv21"]).loc[C.EVAL_START:]
+    corr = np.corrcoef(np.log(d["fc_ewma"]), np.log(d["fwd_rv21"]))[0, 1]
+    assert corr > 0.5
+
+
+# ------------------------------------------------------------ backtest accounting
+def test_backtest_accounting_matches_hand_calculation(panel):
+    w = pd.Series(0.5, index=panel.index)
+    w.iloc[:10] = np.nan
+    rets = backtest.strategy_returns(panel, pd.DataFrame({"x": w}))
+    r = panel["ndx"].pct_change()
+    cash = panel["tbill"] / 100 / 252
+    t = panel.index[100]
+    expected = 0.5 * r.loc[t] + 0.5 * cash.loc[t] - 0.5 * C.ROLL_COST_BP_PER_YEAR / 1e4 / 252
+    assert rets.loc[t, "x"] == pytest.approx(expected, abs=1e-12)
+
+
+def test_evaluate_runs_and_reports_all_variants(panel, fc):
+    w = lega.all_weights(fc)
+    table, rets, comp = backtest.evaluate(panel, w, fc)
+    assert set(table.variant) == set(w.columns)
+    assert {"full", "IS", "OOS"} <= set(table.period)
+    prim = lega.variant_id(C.PRIMARY)
+    assert prim in comp and "vs_plain_maxdd" in comp[prim]
+
+
+# ------------------------------------------------------------ methodology stack
+def test_min_trl_reproduces_paper_examples():
+    # Bailey & Lopez de Prado (2012): SR 2 annual, daily normal -> ~0.69 years
+    yrs = S.min_trl(2 / np.sqrt(252), 0, 3, 0, 0.95) / 252
+    assert yrs == pytest.approx(0.69, abs=0.03)
+    # monthly, skew -0.72, kurt 5.78 -> ~1.31 years
+    yrs_m = S.min_trl(2 / np.sqrt(12), -0.72, 5.78, 0, 0.95) / 12
+    assert yrs_m == pytest.approx(1.31, abs=0.05)
+
+
+def test_expected_max_sharpe_increases_with_trials():
+    a, b = S.expected_max_sharpe(10, 1.0), S.expected_max_sharpe(100, 1.0)
+    assert 0 < a < b
+
+
+def test_cscv_pbo_on_noise_is_about_half():
+    rng = np.random.default_rng(1)
+    M = rng.normal(0, 0.04, size=(192, 16))
+    out = S.cscv_pbo(M, S=8)
+    assert 0.3 < out["pbo"] < 0.7
+
+
+def test_cscv_pbo_on_true_skill_is_low():
+    rng = np.random.default_rng(2)
+    M = rng.normal(0, 0.04, size=(192, 16))
+    M[:, 3] += 0.02   # one genuinely good variant (Sharpe ~1.7)
+    out = S.cscv_pbo(M, S=8)
+    assert out["pbo"] < 0.2
+
+
+def test_stationary_bootstrap_indices_valid():
+    rng = np.random.default_rng(0)
+    idx = S.stationary_bootstrap_idx(500, 21, rng)
+    assert idx.shape == (500,) and idx.min() >= 0 and idx.max() < 500
+
+
+def test_cusum_alarms_on_bad_process_not_good():
+    k = 0.25 / np.sqrt(12)
+    h = S.calibrate_cusum_h(k, good_mean=0.5 / np.sqrt(12), target_arl=84, seed=0)
+    good = S.cusum_arl(k, h, 0.5 / np.sqrt(12), n_sim=300, seed=1)
+    bad = S.cusum_arl(k, h, 0.0, n_sim=300, seed=1)
+    assert bad < good / 1.5
+
+
+def test_drawdown_cutoff_grows_with_sqrt_time():
+    assert S.drawdown_cutoff(6, 0.2) == pytest.approx(0.2)
+    assert S.drawdown_cutoff(48, 0.2) == pytest.approx(0.4)
+
+
+# ------------------------------------------------------------ premium test
+def test_premium_test_detects_synthetic_premium(panel, fc):
+    out = premium.run(panel, lega.calm_gate(fc))
+    full = [r for r in out["rows"] if r["series"].startswith("NDX log") and r["period"] == "full"][0]
+    assert full["mean"] < 0 and full["p_mean_lt_zero"] < 0.05
+    assert out["criteria"]["ndx_premium_negative_and_significant"]
+    assert "put" in out.get("switch", {})
+
+
+def test_log_ratio_windows_are_non_overlapping(panel):
+    lr = premium.log_ratio(panel["ndx"], panel["vxn"])
+    gaps = np.diff(lr.index.values).astype("timedelta64[D]").astype(int)
+    assert gaps.min() >= 26   # at least ~one month apart
+
+
+# ------------------------------------------------------------ end to end
+def test_end_to_end_offline(tmp_path, monkeypatch, panel):
     from ndx import __main__ as cli
-    from ndx import data
-    p = synthetic_panel(4500)
     raw = tmp_path / "raw"
     raw.mkdir()
     monkeypatch.setattr(C, "DATA_RAW", raw)
     monkeypatch.setattr(C, "DATA_OUT", tmp_path)
     monkeypatch.setattr(C, "REPORTS", tmp_path / "reports")
-    monkeypatch.setattr(model2, "LOG", tmp_path / "model2_log.csv")
-    monkeypatch.setattr(C, "START", "2008-01-01")
-    monkeypatch.setattr(C, "IS_END", "2012-12-31")
-    monkeypatch.setattr(C, "OOS_START", "2013-01-01")
-    for col in p:
-        data._write_cache(col, p[col])
-    # earnings cache is monthly and lag-shifted on read
-    data._write_cache("sp500_earnings", p["sp500_earnings"].resample("MS").first())
-    model2.ingest(BODY.replace("2026-09-25", p.index[-5].date().isoformat()), 1)
-    cli.run(offline=True, skip_live=True)
-    for f in ("latest.md", "backtest.md", "dashboard.json", "components.png", "model2_prompt.md"):
-        assert (tmp_path / "reports" / f).exists(), f
+    monkeypatch.setattr(C, "DOCS", tmp_path / "docs")
+    monkeypatch.setattr(C, "ROOT", tmp_path)
+    monkeypatch.setattr(cli, "STATE", tmp_path / "state")
+    (tmp_path / "docs").mkdir()
+    for col in ("ndx", "vxn", "vix", "vix3m", "tbill", "put"):
+        data.write_cache(col, panel[col])
+    data.write_cache("ndx_ohlc", panel[["ndx_open", "ndx_high", "ndx_low", "ndx"]].rename(columns={"ndx_open": "open", "ndx_high": "high", "ndx_low": "low", "ndx": "close"}))
+    data.write_cache("spx", panel[["spx"]].assign(open=panel["spx"], high=panel["spx"], low=panel["spx"]).rename(columns={"spx": "close"}))
+    rc = cli.run(offline=True, nav=150_000)
+    for fn in ("latest.md", "backtest.md", "premium.md", "forecast_quality.md", "dashboard.json", "lega.png", "equity.png"):
+        assert (tmp_path / "reports" / fn).exists(), fn
+    assert (tmp_path / "state" / "target.json").exists()
+    assert (tmp_path / "docs" / "TRIAL_LOG.csv").exists()
     txt = (tmp_path / "reports" / "backtest.md").read_text()
-    assert "Out-of-sample" in txt
+    assert "Multiple testing" in txt and "DSR" in txt

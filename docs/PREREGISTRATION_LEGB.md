@@ -68,3 +68,11 @@ Leg B goes to paper only if: all four criteria pass; leg A has completed six cle
 ## 7. What would count as failure
 
 H-B1 fails if `B-const`'s mean net cycle return is not positive. H-B2 fails if criterion 1, 2 or 3 fails. Failure is published in `reports/legb.md` and this document is not amended.
+
+---
+
+## Amendment of 28 September 2026 (before any chain results were seen)
+
+The DoltHub database holds SPY and DIA chains from February 2019 but not QQQ (diagnostics in the run of 28 September 2026). No free QQQ chain source of comparable depth was found. The proxy underlying is therefore **SPY**, with the sizing inputs computed on the S&P 500 (VIX, S&P realised and long-run volatility, and the HAR + VIX² forecast) exactly as the leg A forecasters compute them for the Nasdaq-100. The rules, strike selection, costs, quote gate, sizing grid, criteria and stress reporting are unchanged.
+
+What this tests and what it does not: it tests H-B2, whether sizing by a volatility forecast improves on constant-size selling, on the index with the deepest premium record; it does not test the Nasdaq-100 premium, which rests on the Carr-Wu test of 27 September 2026, and it does not test QQQ or XND execution, which the paper stage tests with live quotes. Transfer from S&P to Nasdaq-100 is an assumption of this registration and is stated as such.

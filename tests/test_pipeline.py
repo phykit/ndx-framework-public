@@ -232,6 +232,8 @@ def test_legb_third_fridays_and_cycles(panel):
     qqq = (panel["ndx"] / 40).rename("close")
     cycles = legb.build_cycles(qqq, pd.Timestamp("2015-01-01"))
     assert len(cycles) > 50
+    fs = legb.spx_forecasts(panel)
+    assert {"fc_har", "fc_ewma", "rv21", "sigma_lr", "vxn"} <= set(fs.columns)
     assert all(c["entry"] < c["settle"] <= c["expiry"] for c in cycles)
 
 

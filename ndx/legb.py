@@ -1,10 +1,14 @@
-"""Leg B: sized short monthly put premium on QQQ (proxy for XND / MNQ options).
+"""Leg B: sized short monthly put premium, tested on SPY chains.
 
 Registered in docs/PREREGISTRATION_LEGB.md before any chain data was loaded.
+Amendment of 28 Sep 2026 (pre-results): the DoltHub database holds SPY and DIA
+but not QQQ, so the free proxy is SPY with S&P-based volatility inputs (VIX,
+S&P realised and long-run vol). This tests the sizing mechanism (H-B2); the
+Nasdaq-100 premium itself (H-B1) rests on the Carr-Wu test, and the QQQ/XND
+version is tested with live quotes at the paper stage.
 
-Data: DoltHub `post-no-preference/options`, table `option_chain`, via the public
-SQL API, one query per cycle entry date, cached to data/raw/legb_chains.csv.
-Settlement: QQQ close at expiry from the equity loader.
+Data: DoltHub `post-no-preference/options`, table `option_chain` (2019-02
+onward), via the public SQL API, one query per cycle entry date, cached.
 """
 from __future__ import annotations
 
@@ -24,14 +28,14 @@ from . import stats as S
 log = logging.getLogger(__name__)
 
 DOLT = "https://www.dolthub.com/api/v1alpha1/post-no-preference/options/master"
-SYMBOL = "QQQ"
+SYMBOL = "SPY"
 TARGET_DELTA = -0.30
 DELTA_TOL = 0.05
 OTM_FALLBACK = 0.07
 MIN_DTE, MAX_DTE = 25, 35
 MAX_SPREAD = 0.08
 COMMISSION = 0.65          # per contract per side
-CHAIN_CACHE = "legb_chains"
+CHAIN_CACHE = "legb_chains_spy"
 VARIANTS = ("B-const", "B-har", "B-vxn", "B-rv", "B-switch")
 PRIMARY_B = "B-har"
 
@@ -294,12 +298,22 @@ def evaluate(sim: pd.DataFrame) -> dict:
     return out
 
 
-def run(panel: pd.DataFrame, f: pd.DataFrame, offline: bool = False) -> dict:
-    qqq_df = D.equity_ohlc("qqq", offline)
-    if qqq_df is None or len(qqq_df) < 500:
-        return {"note": "QQQ history unavailable"}
-    qqq = qqq_df["close"].dropna()
-    start = qqq.index[0] if qqq.index[0] > pd.Timestamp("2015-01-01") else pd.Timestamp("2015-01-01")
+def spx_forecasts(panel: pd.DataFrame) -> pd.DataFrame:
+    """The leg A forecasters applied to the S&P 500 with VIX, for sizing SPY puts."""
+    from . import volforecast
+    if "spx" not in panel or "vix" not in panel:
+        raise RuntimeError("S&P 500 close or VIX missing")
+    p = pd.DataFrame({"ndx": panel["spx"], "vxn": panel["vix"]}).dropna(subset=["ndx"])
+    return volforecast.forecasts(p)
+
+
+def run(panel: pd.DataFrame, f_unused: pd.DataFrame, offline: bool = False) -> dict:
+    und_df = D.equity_ohlc("spy", offline)
+    if und_df is None or len(und_df) < 500:
+        return {"note": f"{SYMBOL} history unavailable"}
+    qqq = und_df["close"].dropna()
+    f = spx_forecasts(panel)
+    start = pd.Timestamp("2019-02-01")
     cycles = build_cycles(qqq, start)
     entries = [(c["entry"], c["expiry"]) for c in cycles]
     chains = load_chains(entries, offline)
@@ -310,7 +324,7 @@ def run(panel: pd.DataFrame, f: pd.DataFrame, offline: bool = False) -> dict:
             (C.REPORTS / "legb_diag.md").write_text("# Leg B data diagnostics\n\n```\n" + json.dumps(diag, indent=1, default=str)[:20000] + "\n```\n")
             # drop placeholder rows so the next run refetches with any corrected query
             D.write_cache(CHAIN_CACHE, chains.iloc[0:0].set_index("date"))
-        return {"note": "No option-chain rows available (DoltHub unreachable, symbol absent, or schema mismatch; see legb_diag.md)",
+        return {"note": f"No option-chain rows available for {SYMBOL} (DoltHub unreachable, symbol absent, or schema mismatch; see legb_diag.md)",
                 "n_cycles_total": len(cycles)}
     have = set(zip(chains["date"], chains["expiration"]))
     cycles = [c for c in cycles if (c["entry"], c["expiry"]) in have]
@@ -325,7 +339,7 @@ def run(panel: pd.DataFrame, f: pd.DataFrame, offline: bool = False) -> dict:
 
 def write_report(res: dict) -> None:
     from .report import _f
-    L = ["# Leg B backtest: sized short monthly QQQ put (registered in PREREGISTRATION_LEGB.md)", ""]
+    L = [f"# Leg B backtest: sized short monthly {SYMBOL} put (registered in PREREGISTRATION_LEGB.md; SPY proxy per the 28 Sep 2026 amendment)", ""]
     if res.get("note"):
         L += [f"{res['note']}.", ""]
         if not res.get("metrics"):
@@ -362,6 +376,6 @@ def write_report(res: dict) -> None:
             for r in rows:
                 L.append(f"| {str(r['entry'])[:10]} | {str(r['expiry'])[:10]} | {_f(r['spot'], 1)} | {_f(r['strike'], 0)} | {_f(r['settle_px'], 1)} | "
                          f"{_f(r['premium_yield'], 2, True)} | {_f(r['B-const'], 1, True)} | {_f(r['B-har'], 1, True)} | {_f(r['size_B-har'])} |")
-    L += ["", "Limitations: QQQ chains proxy XND/MNQ options; settlement at intrinsic assumes no early assignment; "
+    L += ["", "Limitations: SPY chains with S&P volatility inputs test the sizing mechanism, not the Nasdaq premium; settlement at intrinsic assumes no early assignment; "
           "cycle-level resolution (no intra-month marks); the sample is short and the criteria are point estimates with bootstrap CIs."]
     (C.REPORTS / "legb.md").write_text("\n".join(L) + "\n")

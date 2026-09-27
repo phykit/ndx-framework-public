@@ -15,5 +15,6 @@
 | vix3m | fred-api | 4729 | 2026-09-22 |
 | vix3m_cboe | cboe | 4281 | 2026-09-25 |
 | vix_cboe | cboe | 9281 | 2026-09-25 |
+| volq | nasdaq-api | 1757 | 2026-09-25 |
 | vxn | fred-api | 6447 | 2026-09-22 |
 | vxn_cboe | cboe | 4287 | 2026-09-25 |

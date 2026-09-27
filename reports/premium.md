@@ -25,9 +25,43 @@ Carr-Wu log(RV/IV²) on non-overlapping monthly windows; negative = premium to t
 - ndx_premium_negative_and_significant: **True**
 - sign_holds_in_subperiods: **True**
 - ndx_at_least_min_ratio_of_spx: **True**
-- ratio_ndx_to_spx: **0.7177991574746099**
+- ratio_ndx_to_spx: **0.7177991574746097**
 
 ## Verdict: **PASS**
+
+## Robustness (reported, not criteria; 2010 onward)
+
+- NDX, daily overlapping windows (block 21): mean -0.408 [-0.489, -0.328], p(mean<0) 0.000, n 4188
+- NDX, 30-calendar-day windows (index definition): mean -0.456 [-0.554, -0.356], p(mean<0) 0.000, n 201
+- NDX, excluding Feb to Apr 2020: mean -0.468 [-0.571, -0.373], p(mean<0) 0.000, n 197
+- SPX, daily overlapping windows (block 21): mean -0.593 [-0.679, -0.509], p(mean<0) 0.000, n 4188
+- VOLQ cross-check from 2019-10-01 (83 months): log premium on VOLQ inf [-0.340, n/a] vs VXN -0.367 on the same windows; correlation n/a
+
+| VXN tercile at start | Mean VXN | Mean log premium | n | Share negative |
+|---|---|---|---|---|
+| low IV | 15.7 | -0.416 | 67 | 0.73 |
+| mid IV | 20.1 | -0.525 | 66 | 0.86 |
+| high IV | 29.0 | -0.406 | 67 | 0.76 |
+
+| Year | NDX mean | NDX share neg | SPX mean | SPX share neg |
+|---|---|---|---|---|
+| 2010 | -0.759 | 0.92 | -0.817 | 0.92 |
+| 2011 | -0.326 | 0.83 | -0.410 | 0.83 |
+| 2012 | -0.593 | 0.83 | -0.849 | 1.00 |
+| 2013 | -0.605 | 0.83 | -0.737 | 0.83 |
+| 2014 | -0.495 | 0.58 | -0.680 | 0.75 |
+| 2015 | -0.270 | 0.75 | -0.349 | 0.75 |
+| 2016 | -0.542 | 0.75 | -0.670 | 0.75 |
+| 2017 | -0.754 | 0.92 | -1.027 | 1.00 |
+| 2018 | -0.146 | 0.58 | -0.268 | 0.75 |
+| 2019 | -0.709 | 0.83 | -0.831 | 0.92 |
+| 2020 | -0.337 | 0.75 | -0.512 | 0.75 |
+| 2021 | -0.721 | 0.92 | -0.984 | 1.00 |
+| 2022 | 0.086 | 0.50 | -0.090 | 0.50 |
+| 2023 | -0.342 | 0.92 | -0.479 | 1.00 |
+| 2024 | -0.257 | 0.75 | -0.564 | 0.67 |
+| 2025 | -0.461 | 0.83 | -0.717 | 0.92 |
+| 2026 | -0.365 | 0.88 | -0.648 | 0.88 |
 
 ## Switch test on Cboe option-writing indices (gate read at prior month end)
 

@@ -71,14 +71,15 @@ def diagnostics(sample_date: pd.Timestamp) -> dict:
     """Schema and coverage probes, run when no chain rows have been found.
     Written to reports/legb_diag.md so the failure mode is visible."""
     out = {}
+    d = sample_date.date()
     probes = {
         "tables": "SHOW TABLES",
-        "columns": "DESCRIBE option_chain",
-        "symbol_range": f"SELECT MIN(`date`) AS min_date, MAX(`date`) AS max_date, COUNT(*) AS n FROM option_chain WHERE act_symbol = '{SYMBOL}'",
-        "call_put_values": f"SELECT DISTINCT call_put FROM option_chain WHERE act_symbol = '{SYMBOL}' LIMIT 5",
-        "sample_expirations": f"SELECT DISTINCT expiration FROM option_chain WHERE act_symbol = '{SYMBOL}' AND `date` = '{sample_date.date()}' ORDER BY expiration LIMIT 20",
-        "sample_rows": f"SELECT * FROM option_chain WHERE act_symbol = '{SYMBOL}' AND `date` = '{sample_date.date()}' LIMIT 5",
-        "nearby_dates": f"SELECT DISTINCT `date` FROM option_chain WHERE act_symbol = '{SYMBOL}' AND `date` BETWEEN '{(sample_date - pd.Timedelta(days=7)).date()}' AND '{(sample_date + pd.Timedelta(days=7)).date()}' LIMIT 20",
+        "min_date": "SELECT MIN(`date`) AS min_date FROM option_chain",
+        "max_date": "SELECT MAX(`date`) AS max_date FROM option_chain",
+        "symbols_on_sample_date": f"SELECT DISTINCT act_symbol FROM option_chain WHERE `date` = '{d}' LIMIT 60",
+        "etfs_on_sample_date": f"SELECT act_symbol, COUNT(*) AS n FROM option_chain WHERE `date` = '{d}' AND act_symbol IN ('QQQ','SPY','IWM','DIA','TQQQ','NDX','XND') GROUP BY act_symbol",
+        "sample_rows_any_symbol": f"SELECT * FROM option_chain WHERE `date` = '{d}' LIMIT 5",
+        "nearby_dates_any_symbol": f"SELECT DISTINCT `date` FROM option_chain WHERE `date` BETWEEN '{(sample_date - pd.Timedelta(days=7)).date()}' AND '{(sample_date + pd.Timedelta(days=7)).date()}' LIMIT 20",
     }
     for k, q in probes.items():
         try:

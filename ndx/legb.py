@@ -67,10 +67,31 @@ def _dolt(sql: str) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def diagnostics(sample_date: pd.Timestamp) -> dict:
+    """Schema and coverage probes, run when no chain rows have been found.
+    Written to reports/legb_diag.md so the failure mode is visible."""
+    out = {}
+    probes = {
+        "tables": "SHOW TABLES",
+        "columns": "DESCRIBE option_chain",
+        "symbol_range": f"SELECT MIN(`date`) AS min_date, MAX(`date`) AS max_date, COUNT(*) AS n FROM option_chain WHERE act_symbol = '{SYMBOL}'",
+        "call_put_values": f"SELECT DISTINCT call_put FROM option_chain WHERE act_symbol = '{SYMBOL}' LIMIT 5",
+        "sample_expirations": f"SELECT DISTINCT expiration FROM option_chain WHERE act_symbol = '{SYMBOL}' AND `date` = '{sample_date.date()}' ORDER BY expiration LIMIT 20",
+        "sample_rows": f"SELECT * FROM option_chain WHERE act_symbol = '{SYMBOL}' AND `date` = '{sample_date.date()}' LIMIT 5",
+        "nearby_dates": f"SELECT DISTINCT `date` FROM option_chain WHERE act_symbol = '{SYMBOL}' AND `date` BETWEEN '{(sample_date - pd.Timedelta(days=7)).date()}' AND '{(sample_date + pd.Timedelta(days=7)).date()}' LIMIT 20",
+    }
+    for k, q in probes.items():
+        try:
+            out[k] = _dolt(q).to_dict(orient="records")
+        except Exception as e:  # noqa: BLE001
+            out[k] = f"error: {e}"
+    return out
+
+
 def fetch_puts(date: pd.Timestamp, expiry: pd.Timestamp) -> pd.DataFrame:
     sql = (f"SELECT `date`, expiration, strike, bid, ask, vol, delta FROM option_chain "
            f"WHERE act_symbol = '{SYMBOL}' AND `date` = '{date.date()}' "
-           f"AND expiration = '{expiry.date()}' AND call_put = 'Put' LIMIT 500")
+           f"AND expiration = '{expiry.date()}' AND LOWER(call_put) = 'put' LIMIT 500")
     df = _dolt(sql)
     if df.empty:
         return df
@@ -282,7 +303,14 @@ def run(panel: pd.DataFrame, f: pd.DataFrame, offline: bool = False) -> dict:
     entries = [(c["entry"], c["expiry"]) for c in cycles]
     chains = load_chains(entries, offline)
     if chains.empty or chains["strike"].notna().sum() == 0:
-        return {"note": "No option-chain rows available (DoltHub unreachable or symbol absent)", "n_cycles_total": len(cycles)}
+        diag = {}
+        if not offline and entries:
+            diag = diagnostics(entries[len(entries) // 2][0])
+            (C.REPORTS / "legb_diag.md").write_text("# Leg B data diagnostics\n\n```\n" + json.dumps(diag, indent=1, default=str)[:20000] + "\n```\n")
+            # drop placeholder rows so the next run refetches with any corrected query
+            D.write_cache(CHAIN_CACHE, chains.iloc[0:0].set_index("date"))
+        return {"note": "No option-chain rows available (DoltHub unreachable, symbol absent, or schema mismatch; see legb_diag.md)",
+                "n_cycles_total": len(cycles)}
     have = set(zip(chains["date"], chains["expiration"]))
     cycles = [c for c in cycles if (c["entry"], c["expiry"]) in have]
     cash = D.cash_series(panel)

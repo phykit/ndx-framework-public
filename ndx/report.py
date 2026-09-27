@@ -193,7 +193,7 @@ def write_premium(pt: dict) -> None:
                 L.append(f"- {label}: mean {_f(r['mean'], 3)} [{_f(r['ci_lo'], 3)}, {_f(r['ci_hi'], 3)}], p(mean<0) {_f(r['p_lt_zero'], 3)}, n {r['n']}")
         vq = rob.get("volq_cross_check")
         if isinstance(vq, dict):
-            L.append(f"- VOLQ cross-check from {vq['first']} ({vq['n']} months): log premium on VOLQ {_f(vq['volq_mean'], 3)} "
+            L.append(f"- VOLQ cross-check {vq['first']} to {vq.get('last', '?')} ({vq['n']} months; feed frozen after Sep 2023, stale values removed): log premium on VOLQ {_f(vq['volq_mean'], 3)} "
                      f"[{_f(vq['volq_ci'][0], 3)}, {_f(vq['volq_ci'][1], 3)}] vs VXN {_f(vq['vxn_same_window_mean'], 3)} on the same windows; correlation {_f(vq['corr'])}")
         elif vq:
             L.append(f"- VOLQ cross-check: {vq}")

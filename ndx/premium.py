@@ -92,6 +92,15 @@ def by_iv_tercile(lr: pd.Series, iv: pd.Series) -> pd.DataFrame:
     return df
 
 
+def clean_volq(v: pd.Series) -> pd.Series:
+    """Drop non-positive prints and stale stretches (the Nasdaq feed has
+    returned a single frozen value since late September 2023)."""
+    v = v.where(v > 0)
+    run_id = (v.diff() != 0).cumsum()
+    run_len = v.groupby(run_id).transform("size")
+    return v.where(run_len <= 5)
+
+
 def _summarise(x: pd.Series, label: str, seed: int) -> dict:
     b = S.boot_mean(x.values, n_boot=C.BOOTSTRAP_N, mean_block=3, seed=seed)
     return dict(series=label, n=b["n"], mean=b["mean"], ci_lo=b["ci_lo"], ci_hi=b["ci_hi"],
@@ -182,14 +191,16 @@ def run(panel: pd.DataFrame, gate: pd.Series | None = None) -> dict:
             ovs = log_ratio_overlapping(panel["spx"], panel["vix"]).loc[start:]
             b = S.boot_mean(ovs.values, n_boot=C.BOOTSTRAP_N, mean_block=21, seed=C.SEED)
             rob["spx_overlapping_daily"] = dict(mean=b["mean"], ci_lo=b["ci_lo"], ci_hi=b["ci_hi"], p_lt_zero=b["p_lt_zero"], n=b["n"])
-        if "volq" in panel and panel["volq"].notna().sum() > 500:
-            lv = log_ratio(panel["ndx"], panel["volq"]).dropna()
+        vq = clean_volq(panel["volq"]) if "volq" in panel else None
+        if vq is not None and vq.notna().sum() > 500:
+            lv = log_ratio(panel["ndx"], vq).replace([np.inf, -np.inf], np.nan).dropna()
             vx = lr_ndx.reindex(lv.index).dropna()
             lv = lv.reindex(vx.index)
             b = S.boot_mean(lv.values, n_boot=C.BOOTSTRAP_N, mean_block=3, seed=C.SEED)
             b2 = S.boot_mean(vx.values, n_boot=C.BOOTSTRAP_N, mean_block=3, seed=C.SEED)
             rob["volq_cross_check"] = dict(volq_mean=b["mean"], volq_ci=[b["ci_lo"], b["ci_hi"]], vxn_same_window_mean=b2["mean"],
-                                          n=b["n"], first=str(lv.index[0].date()), corr=float(np.corrcoef(lv.values, vx.values)[0, 1]))
+                                          n=b["n"], first=str(lv.index[0].date()), last=str(lv.index[-1].date()),
+                                          corr=float(np.corrcoef(lv.values, vx.values)[0, 1]))
         else:
             rob["volq_cross_check"] = "VOLQ history unavailable"
     except Exception as e:  # noqa: BLE001

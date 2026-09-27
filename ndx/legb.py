@@ -255,8 +255,10 @@ def simulate(cycles: list[dict], chains: pd.DataFrame, qqq: pd.Series, f: pd.Dat
     for c0 in cycles:
         res = resolve_cycle(c0, chains, qqq.index)
         if res is None:
+            has_rows = bool((chains["entry_key"] == c0["entry"]).any() and chains.loc[chains["entry_key"] == c0["entry"], "strike"].notna().any())
             rows.append(dict(entry=c0["entry"], expiry=c0["target_expiry"], settle=pd.NaT, dte=np.nan,
-                             spot=np.nan, settle_px=np.nan, cash=0.0, chain_rows=0, skipped="no_chain_or_strike",
+                             spot=np.nan, settle_px=np.nan, cash=0.0, chain_rows=0,
+                             skipped="no_expiry_in_window" if has_rows else "no_chain_data",
                              **{v: np.nan for v in VARIANTS}))
             continue
         ch, c = res
@@ -268,7 +270,7 @@ def simulate(cycles: list[dict], chains: pd.DataFrame, qqq: pd.Series, f: pd.Dat
         base = dict(entry=c["entry"], expiry=c["expiry"], settle=c["settle"], dte=c["dte"], spot=spot,
                     settle_px=float(qqq.loc[c["settle"]]), cash=cash_cycle, chain_rows=int(len(ch)))
         if sel is None:
-            rows.append(dict(base, skipped="no_chain_or_strike", **{v: np.nan for v in VARIANTS}))
+            rows.append(dict(base, skipped="no_strike_within_delta_tol", **{v: np.nan for v in VARIANTS}))
             continue
         if sel["spread"] > MAX_SPREAD:
             rows.append(dict(base, skipped="spread", **sel, **{v: np.nan for v in VARIANTS}))
@@ -306,8 +308,13 @@ def evaluate(sim: pd.DataFrame) -> dict:
         return out
     traded = sim[sim["skipped"] == ""]
     out["n_cycles_total"] = int(len(sim))
-    out["n_skipped"] = int((sim["skipped"] != "").sum())
-    out["skip_share"] = float(out["n_skipped"] / max(1, len(sim)))
+    out["n_no_chain_data"] = int((sim["skipped"] == "no_chain_data").sum())
+    with_data = sim[sim["skipped"] != "no_chain_data"]
+    out["n_with_chain_data"] = int(len(with_data))
+    out["n_skipped"] = int((with_data["skipped"] != "").sum())          # quote gate / strike / expiry
+    out["skip_share"] = float(out["n_skipped"] / max(1, len(with_data)))
+    out["skip_share_including_data_gaps"] = float((sim["skipped"] != "").sum() / max(1, len(sim)))
+    out["skip_reasons"] = sim["skipped"].value_counts().to_dict()
     cash = sim.set_index("entry")["cash"]
     for v in VARIANTS:
         out["metrics"][v] = _cycle_metrics(sim.set_index("entry")[v], cash)
@@ -399,8 +406,11 @@ def write_report(res: dict) -> None:
         if not res.get("metrics"):
             (C.REPORTS / "legb.md").write_text("\n".join(L) + "\n")
             return
-    L += [f"Cycles {res.get('first_cycle')} to {res.get('last_cycle')}: {res.get('n_cycles_total')} total, "
-          f"{res.get('n_skipped')} skipped by the quote gate or missing chain ({_f(res.get('skip_share'), 1, True)}). "
+    L += [f"Cycles {res.get('first_cycle')} to {res.get('last_cycle')}: {res.get('n_cycles_total')} scheduled; "
+          f"{res.get('n_no_chain_data')} with no chain data in the database (excluded from the sample); "
+          f"{res.get('n_with_chain_data')} with data, of which {res.get('n_skipped')} skipped by the quote gate, strike tolerance or "
+          f"expiry window ({_f(res.get('skip_share'), 1, True)}; {_f(res.get('skip_share_including_data_gaps'), 1, True)} if data gaps are counted). "
+          f"Skip reasons: {res.get('skip_reasons')}. "
           "Cash-secured accounting; sold at the bid; 0.65 dollars per side; settled at intrinsic.", "",
           "## Registered criteria (primary `B-har` vs `B-const`)", ""]
     for k, v in res.get("criteria", {}).items():

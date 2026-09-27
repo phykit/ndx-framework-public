@@ -4,15 +4,14 @@
 |---|---|---|---|
 | bxn | cboe | 4278 | 2026-09-25 |
 | bxnt | cboe | 7979 | 2026-09-25 |
-| ndx | missing | 0 | n/a |
+| ndx | fred-api | 10264 | 2026-09-25 |
 | ndx_ohlc | yahoo | 9251 | 2026-09-25 |
 | put | cboe | 4971 | 2026-09-25 |
 | spx | yahoo | 9251 | 2026-09-25 |
-| tbill | missing | 0 | n/a |
-| tbill_treasury | missing | 0 | n/a |
-| vix | missing | 0 | n/a |
-| vix3m | missing | 0 | n/a |
+| tbill | fred-api | 18174 | 2026-09-24 |
+| vix | fred-api | 9279 | 2026-09-22 |
+| vix3m | fred-api | 4729 | 2026-09-22 |
 | vix3m_cboe | cboe | 4281 | 2026-09-25 |
 | vix_cboe | cboe | 9281 | 2026-09-25 |
-| vxn | missing | 0 | n/a |
+| vxn | fred-api | 6447 | 2026-09-22 |
 | vxn_cboe | cboe | 4287 | 2026-09-25 |

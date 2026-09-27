@@ -4,109 +4,109 @@ Sample 2011-01-03 onward on the Nasdaq-100 price index; cash earns the 3-month b
 
 ## Pass criteria (registered): primary vs plain scaler, full sample
 
-- maxdd_better_than_plain_scaler: **True**
+- maxdd_better_than_plain_scaler: **False**
 - es99_better_than_plain_scaler: **True**
 - vol_of_vol_better_than_plain_scaler: **True**
 - realised_to_target_in_band_when_reduced: **True**
-- realised_to_target_reduced_value: **1.027**
-- ALL_PASS: **True**
+- realised_to_target_reduced_value: **1.022**
+- ALL_PASS: **False**
 
 ## Volatility forecast quality (log forecast vs log forward 21-day RV)
 
 | Forecaster | n | R² identity | R² OLS | slope | bias (log) | QLIKE |
 |---|---|---|---|---|---|---|
-| rv21 | 3935 | 0.144 | 0.329 | 0.57 | 0.002 | 0.431 |
-| fc_ewma | 3935 | 0.229 | 0.322 | 0.65 | -0.105 | 0.360 |
-| fc_har | 3223 | 0.450 | 0.456 | 1.13 | 0.027 | 0.345 |
-| vxn | 3935 | 0.476 | 0.477 | 1.03 | -0.196 | 0.263 |
+| rv21 | 3936 | 0.142 | 0.328 | 0.57 | 0.002 | 0.433 |
+| fc_ewma | 3936 | 0.229 | 0.321 | 0.65 | -0.105 | 0.360 |
+| fc_har | 3936 | 0.467 | 0.467 | 1.03 | -0.029 | 0.280 |
+| vxn | 3936 | 0.476 | 0.477 | 1.03 | -0.197 | 0.264 |
 
 ## full
 
 | Variant | Ann ret | Vol | Sharpe | MaxDD | ES99 (d) | Vol-of-vol | CER γ=5 | Avg exp | Turnover | Real/target (reduced) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **ewma-band-proportional-full** | 16.2% | 18.3% | 0.91 | 32.6% | 4.03% | 0.068 | 8.3% | 0.96 | 1.11 | 1.03 |
-| bench-plain-scaler | 17.0% | 18.6% | 0.94 | 32.6% | 4.14% | 0.069 | 8.8% | 0.96 | 1.09 | 1.07 |
-| bench-buy-hold | 17.8% | 21.0% | 0.89 | 35.6% | 4.87% | 0.100 | 7.6% | 1.00 | 0.00 | n/a |
-| ewma-band-proportional-shrunk | 15.4% | 16.7% | 0.94 | 27.9% | 3.61% | 0.054 | 8.7% | 0.91 | 1.68 | 0.81 |
-| ewma-band-fixed-full | 14.8% | 16.6% | 0.92 | 24.1% | 3.84% | 0.057 | 8.4% | 0.90 | 2.25 | 0.78 |
-| ewma-band-fixed-shrunk | 13.9% | 15.0% | 0.94 | 19.4% | 3.32% | 0.049 | 8.5% | 0.83 | 2.44 | 0.64 |
-| ewma-quintile-proportional-full | 16.0% | 18.7% | 0.89 | 36.3% | 4.16% | 0.071 | 7.9% | 0.97 | 1.27 | 1.12 |
-| ewma-quintile-proportional-shrunk | 15.4% | 18.1% | 0.88 | 37.0% | 4.07% | 0.066 | 7.8% | 0.95 | 1.86 | 0.98 |
-| ewma-quintile-fixed-full | 15.4% | 18.0% | 0.88 | 37.5% | 4.16% | 0.067 | 7.8% | 0.94 | 2.12 | 0.97 |
-| ewma-quintile-fixed-shrunk | 15.4% | 18.0% | 0.88 | 37.5% | 4.16% | 0.067 | 7.8% | 0.94 | 2.12 | 0.97 |
-| har-band-proportional-full | 17.6% | 20.2% | 0.91 | 37.0% | 4.50% | 0.085 | 8.1% | 0.99 | 1.01 | 1.46 |
-| har-band-proportional-shrunk | 16.5% | 18.7% | 0.91 | 35.7% | 4.08% | 0.070 | 8.3% | 0.96 | 2.61 | 1.05 |
-| har-band-fixed-full | 15.6% | 18.7% | 0.87 | 38.2% | 4.20% | 0.070 | 7.5% | 0.96 | 3.26 | 1.09 |
-| har-band-fixed-shrunk | 14.9% | 16.4% | 0.93 | 30.6% | 3.76% | 0.056 | 8.5% | 0.88 | 5.44 | 0.79 |
-| har-quintile-proportional-full | 17.6% | 20.2% | 0.91 | 37.0% | 4.50% | 0.085 | 8.1% | 0.99 | 1.01 | 1.46 |
-| har-quintile-proportional-shrunk | 16.6% | 18.7% | 0.91 | 35.6% | 4.09% | 0.070 | 8.4% | 0.96 | 2.53 | 1.06 |
-| har-quintile-fixed-full | 16.2% | 15.9% | 1.02 | 29.6% | 3.45% | 0.056 | 10.0% | 0.86 | 5.67 | 0.70 |
-| har-quintile-fixed-shrunk | 16.2% | 15.9% | 1.02 | 29.6% | 3.45% | 0.056 | 10.0% | 0.86 | 5.67 | 0.70 |
+| **ewma-band-proportional-full** | 16.3% | 18.4% | 0.83 | 32.6% | 4.06% | 0.069 | 6.8% | 0.96 | 1.05 | 1.02 |
+| bench-plain-scaler | 17.1% | 18.7% | 0.85 | 32.6% | 4.17% | 0.070 | 7.2% | 0.97 | 1.04 | 1.06 |
+| bench-buy-hold | 17.8% | 21.0% | 0.81 | 35.6% | 4.87% | 0.100 | 6.1% | 1.00 | 0.00 | n/a |
+| ewma-band-proportional-shrunk | 15.6% | 16.8% | 0.85 | 27.9% | 3.65% | 0.055 | 7.3% | 0.92 | 1.62 | 0.81 |
+| ewma-band-fixed-full | 14.8% | 16.7% | 0.82 | 24.1% | 3.84% | 0.058 | 6.7% | 0.90 | 1.80 | 0.76 |
+| ewma-band-fixed-shrunk | 14.7% | 15.1% | 0.88 | 19.5% | 3.32% | 0.049 | 7.6% | 0.84 | 2.37 | 0.64 |
+| ewma-quintile-proportional-full | 16.1% | 18.8% | 0.80 | 36.8% | 4.18% | 0.073 | 6.2% | 0.97 | 1.16 | 1.13 |
+| ewma-quintile-proportional-shrunk | 15.3% | 18.3% | 0.78 | 38.1% | 4.09% | 0.068 | 6.0% | 0.96 | 1.72 | 0.98 |
+| ewma-quintile-fixed-full | 15.1% | 18.3% | 0.78 | 39.3% | 4.17% | 0.069 | 5.8% | 0.95 | 1.99 | 0.98 |
+| ewma-quintile-fixed-shrunk | 15.1% | 18.3% | 0.78 | 39.3% | 4.17% | 0.069 | 5.8% | 0.95 | 1.99 | 0.98 |
+| har-band-proportional-full | 16.6% | 19.5% | 0.80 | 36.7% | 4.34% | 0.078 | 6.2% | 0.99 | 1.20 | 1.34 |
+| har-band-proportional-shrunk | 15.5% | 18.0% | 0.80 | 34.4% | 3.93% | 0.063 | 6.3% | 0.96 | 2.78 | 0.97 |
+| har-band-fixed-full | 15.2% | 17.9% | 0.80 | 31.6% | 4.02% | 0.063 | 6.2% | 0.95 | 2.89 | 0.99 |
+| har-band-fixed-shrunk | 14.3% | 15.7% | 0.83 | 24.3% | 3.51% | 0.049 | 6.9% | 0.88 | 4.68 | 0.73 |
+| har-quintile-proportional-full | 16.6% | 19.5% | 0.80 | 36.7% | 4.34% | 0.078 | 6.2% | 0.99 | 1.20 | 1.34 |
+| har-quintile-proportional-shrunk | 15.4% | 18.1% | 0.79 | 35.0% | 3.96% | 0.064 | 6.2% | 0.96 | 2.72 | 1.02 |
+| har-quintile-fixed-full | 14.1% | 16.8% | 0.78 | 31.8% | 3.70% | 0.055 | 6.0% | 0.92 | 4.68 | 0.83 |
+| har-quintile-fixed-shrunk | 14.1% | 16.8% | 0.78 | 31.8% | 3.70% | 0.055 | 6.0% | 0.92 | 4.68 | 0.83 |
 
 ## OOS
 
 | Variant | Ann ret | Vol | Sharpe | MaxDD | ES99 (d) | Vol-of-vol | CER γ=5 | Avg exp | Turnover | Real/target (reduced) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **ewma-band-proportional-full** | 17.1% | 20.1% | 0.89 | 32.6% | 4.26% | 0.067 | 7.8% | 0.93 | 1.70 | 1.01 |
-| bench-plain-scaler | 18.4% | 20.5% | 0.93 | 32.6% | 4.42% | 0.069 | 8.5% | 0.94 | 1.74 | 1.07 |
-| bench-buy-hold | 19.7% | 24.0% | 0.87 | 35.6% | 5.43% | 0.112 | 6.4% | 1.00 | 0.00 | n/a |
-| ewma-band-proportional-shrunk | 15.9% | 17.8% | 0.92 | 27.9% | 3.80% | 0.053 | 8.4% | 0.86 | 2.47 | 0.80 |
-| ewma-band-fixed-full | 15.3% | 17.6% | 0.90 | 24.1% | 4.10% | 0.059 | 8.1% | 0.84 | 2.87 | 0.77 |
-| ewma-band-fixed-shrunk | 14.1% | 15.7% | 0.92 | 19.4% | 3.55% | 0.053 | 8.3% | 0.74 | 3.67 | 0.66 |
-| ewma-quintile-proportional-full | 16.8% | 20.5% | 0.86 | 36.3% | 4.40% | 0.071 | 7.1% | 0.94 | 1.96 | 1.10 |
-| ewma-quintile-proportional-shrunk | 15.8% | 19.6% | 0.85 | 37.0% | 4.27% | 0.064 | 7.0% | 0.92 | 2.85 | 0.95 |
-| ewma-quintile-fixed-full | 15.8% | 19.5% | 0.85 | 37.5% | 4.42% | 0.067 | 7.1% | 0.90 | 3.21 | 0.94 |
-| ewma-quintile-fixed-shrunk | 15.8% | 19.5% | 0.85 | 37.5% | 4.42% | 0.067 | 7.1% | 0.90 | 3.21 | 0.94 |
-| har-band-proportional-full | 18.1% | 22.3% | 0.86 | 37.0% | 4.86% | 0.087 | 6.7% | 0.99 | 1.49 | 1.46 |
-| har-band-proportional-shrunk | 16.6% | 20.3% | 0.86 | 35.7% | 4.30% | 0.069 | 7.1% | 0.94 | 3.81 | 1.05 |
-| har-band-fixed-full | 15.1% | 20.3% | 0.79 | 38.2% | 4.50% | 0.070 | 5.8% | 0.94 | 4.71 | 1.08 |
-| har-band-fixed-shrunk | 14.4% | 17.2% | 0.87 | 30.6% | 3.93% | 0.055 | 7.5% | 0.83 | 7.92 | 0.78 |
-| har-quintile-proportional-full | 18.1% | 22.3% | 0.86 | 37.0% | 4.86% | 0.087 | 6.7% | 0.99 | 1.49 | 1.46 |
-| har-quintile-proportional-shrunk | 16.6% | 20.4% | 0.86 | 35.6% | 4.31% | 0.069 | 7.1% | 0.95 | 3.74 | 1.06 |
-| har-quintile-fixed-full | 16.1% | 16.4% | 0.99 | 29.6% | 3.48% | 0.054 | 9.6% | 0.80 | 7.81 | 0.70 |
-| har-quintile-fixed-shrunk | 16.1% | 16.4% | 0.99 | 29.6% | 3.48% | 0.054 | 9.6% | 0.80 | 7.81 | 0.70 |
+| **ewma-band-proportional-full** | 17.4% | 20.2% | 0.76 | 32.6% | 4.29% | 0.069 | 5.2% | 0.93 | 1.64 | 1.01 |
+| bench-plain-scaler | 18.5% | 20.6% | 0.80 | 32.6% | 4.45% | 0.070 | 5.8% | 0.95 | 1.66 | 1.07 |
+| bench-buy-hold | 19.7% | 24.0% | 0.76 | 35.6% | 5.43% | 0.112 | 3.8% | 1.00 | 0.00 | n/a |
+| ewma-band-proportional-shrunk | 16.4% | 18.0% | 0.78 | 27.9% | 3.84% | 0.054 | 6.0% | 0.87 | 2.39 | 0.80 |
+| ewma-band-fixed-full | 15.9% | 17.7% | 0.78 | 24.1% | 4.10% | 0.059 | 5.9% | 0.84 | 2.18 | 0.75 |
+| ewma-band-fixed-shrunk | 15.5% | 15.8% | 0.82 | 19.5% | 3.55% | 0.053 | 6.8% | 0.75 | 3.56 | 0.65 |
+| ewma-quintile-proportional-full | 16.8% | 20.7% | 0.72 | 36.8% | 4.41% | 0.073 | 4.3% | 0.95 | 1.92 | 1.11 |
+| ewma-quintile-proportional-shrunk | 15.6% | 19.9% | 0.69 | 38.1% | 4.28% | 0.067 | 3.9% | 0.93 | 2.86 | 0.97 |
+| ewma-quintile-fixed-full | 15.3% | 19.9% | 0.68 | 39.3% | 4.43% | 0.069 | 3.7% | 0.92 | 3.33 | 0.97 |
+| ewma-quintile-fixed-shrunk | 15.3% | 19.9% | 0.68 | 39.3% | 4.43% | 0.069 | 3.7% | 0.92 | 3.33 | 0.97 |
+| har-band-proportional-full | 17.8% | 21.8% | 0.74 | 36.7% | 4.67% | 0.080 | 4.3% | 0.98 | 1.89 | 1.34 |
+| har-band-proportional-shrunk | 16.4% | 19.7% | 0.74 | 34.4% | 4.13% | 0.063 | 4.8% | 0.93 | 4.17 | 0.97 |
+| har-band-fixed-full | 16.5% | 19.4% | 0.75 | 31.6% | 4.24% | 0.062 | 5.1% | 0.92 | 4.59 | 0.98 |
+| har-band-fixed-shrunk | 15.0% | 16.5% | 0.77 | 24.3% | 3.76% | 0.051 | 5.9% | 0.81 | 6.66 | 0.73 |
+| har-quintile-proportional-full | 17.8% | 21.8% | 0.74 | 36.7% | 4.67% | 0.080 | 4.3% | 0.98 | 1.89 | 1.34 |
+| har-quintile-proportional-shrunk | 16.4% | 19.9% | 0.73 | 35.0% | 4.17% | 0.064 | 4.6% | 0.94 | 4.05 | 1.02 |
+| har-quintile-fixed-full | 14.8% | 18.1% | 0.71 | 31.8% | 4.00% | 0.057 | 4.6% | 0.87 | 6.54 | 0.83 |
+| har-quintile-fixed-shrunk | 14.8% | 18.1% | 0.71 | 31.8% | 4.00% | 0.057 | 4.6% | 0.87 | 6.54 | 0.83 |
 
 ## IS
 
 | Variant | Ann ret | Vol | Sharpe | MaxDD | ES99 (d) | Vol-of-vol | CER γ=5 | Avg exp | Turnover | Real/target (reduced) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **ewma-band-proportional-full** | 15.0% | 15.8% | 0.96 | 16.3% | 3.54% | 0.060 | 9.0% | 0.99 | 0.35 | 1.11 |
-| bench-plain-scaler | 15.2% | 15.9% | 0.97 | 15.9% | 3.54% | 0.060 | 9.2% | 0.99 | 0.26 | 1.06 |
-| bench-buy-hold | 15.5% | 16.2% | 0.97 | 16.3% | 3.70% | 0.066 | 9.2% | 1.00 | 0.00 | n/a |
-| ewma-band-proportional-shrunk | 14.6% | 15.1% | 0.98 | 16.1% | 3.27% | 0.051 | 9.1% | 0.98 | 0.67 | 0.82 |
-| ewma-band-fixed-full | 14.2% | 15.2% | 0.95 | 17.9% | 3.43% | 0.052 | 8.7% | 0.97 | 1.45 | 0.86 |
-| ewma-band-fixed-shrunk | 13.5% | 14.0% | 0.97 | 16.3% | 3.03% | 0.043 | 8.7% | 0.94 | 0.87 | 0.58 |
-| ewma-quintile-proportional-full | 15.1% | 16.0% | 0.96 | 16.4% | 3.64% | 0.063 | 8.9% | 1.00 | 0.40 | n/a |
-| ewma-quintile-proportional-shrunk | 14.8% | 16.0% | 0.95 | 17.3% | 3.62% | 0.062 | 8.8% | 0.99 | 0.61 | n/a |
-| ewma-quintile-fixed-full | 14.7% | 15.9% | 0.94 | 17.7% | 3.62% | 0.061 | 8.7% | 0.99 | 0.73 | n/a |
-| ewma-quintile-fixed-shrunk | 14.7% | 15.9% | 0.94 | 17.7% | 3.62% | 0.061 | 8.7% | 0.99 | 0.73 | n/a |
-| har-band-proportional-full | 16.6% | 14.7% | 1.12 | 16.3% | 3.37% | 0.056 | 11.0% | 1.00 | 0.00 | n/a |
-| har-band-proportional-shrunk | 16.4% | 14.7% | 1.11 | 16.3% | 3.37% | 0.056 | 10.9% | 1.00 | 0.10 | n/a |
-| har-band-fixed-full | 16.6% | 14.7% | 1.12 | 16.3% | 3.38% | 0.056 | 11.1% | 1.00 | 0.24 | n/a |
-| har-band-fixed-shrunk | 16.0% | 14.5% | 1.09 | 17.5% | 3.38% | 0.054 | 10.6% | 1.00 | 0.24 | n/a |
-| har-quintile-proportional-full | 16.6% | 14.7% | 1.12 | 16.3% | 3.37% | 0.056 | 11.0% | 1.00 | 0.00 | n/a |
-| har-quintile-proportional-shrunk | 16.6% | 14.7% | 1.12 | 16.3% | 3.37% | 0.056 | 11.0% | 1.00 | 0.00 | n/a |
-| har-quintile-fixed-full | 16.2% | 14.6% | 1.10 | 16.3% | 3.37% | 0.057 | 10.8% | 0.99 | 1.20 | n/a |
-| har-quintile-fixed-shrunk | 16.2% | 14.6% | 1.10 | 16.3% | 3.37% | 0.057 | 10.8% | 0.99 | 1.20 | n/a |
+| **ewma-band-proportional-full** | 15.1% | 15.9% | 0.95 | 16.3% | 3.55% | 0.061 | 8.8% | 0.99 | 0.29 | 1.13 |
+| bench-plain-scaler | 15.3% | 15.9% | 0.96 | 16.0% | 3.56% | 0.061 | 9.0% | 0.99 | 0.24 | 1.04 |
+| bench-buy-hold | 15.5% | 16.2% | 0.96 | 16.3% | 3.70% | 0.066 | 9.0% | 1.00 | 0.00 | n/a |
+| ewma-band-proportional-shrunk | 14.7% | 15.2% | 0.96 | 16.1% | 3.30% | 0.052 | 8.9% | 0.98 | 0.64 | 0.83 |
+| ewma-band-fixed-full | 13.3% | 15.3% | 0.88 | 19.1% | 3.43% | 0.053 | 7.6% | 0.98 | 1.31 | 0.87 |
+| ewma-band-fixed-shrunk | 13.8% | 14.1% | 0.97 | 15.8% | 3.03% | 0.043 | 8.7% | 0.94 | 0.87 | 0.58 |
+| ewma-quintile-proportional-full | 15.1% | 16.1% | 0.94 | 16.3% | 3.64% | 0.063 | 8.7% | 1.00 | 0.20 | n/a |
+| ewma-quintile-proportional-shrunk | 14.9% | 16.0% | 0.94 | 17.2% | 3.62% | 0.062 | 8.6% | 1.00 | 0.27 | n/a |
+| ewma-quintile-fixed-full | 14.8% | 16.0% | 0.93 | 17.7% | 3.62% | 0.062 | 8.5% | 1.00 | 0.29 | n/a |
+| ewma-quintile-fixed-shrunk | 14.8% | 16.0% | 0.93 | 17.7% | 3.62% | 0.062 | 8.5% | 1.00 | 0.29 | n/a |
+| har-band-proportional-full | 15.0% | 16.1% | 0.94 | 17.5% | 3.69% | 0.063 | 8.6% | 1.00 | 0.33 | n/a |
+| har-band-proportional-shrunk | 14.2% | 15.6% | 0.92 | 17.2% | 3.49% | 0.057 | 8.2% | 0.99 | 1.01 | 1.01 |
+| har-band-fixed-full | 13.7% | 15.7% | 0.88 | 19.1% | 3.62% | 0.057 | 7.7% | 0.99 | 0.73 | n/a |
+| har-band-fixed-shrunk | 13.4% | 14.5% | 0.93 | 20.0% | 3.16% | 0.044 | 8.2% | 0.97 | 2.18 | 0.75 |
+| har-quintile-proportional-full | 15.0% | 16.1% | 0.94 | 17.5% | 3.69% | 0.063 | 8.6% | 1.00 | 0.33 | n/a |
+| har-quintile-proportional-shrunk | 14.2% | 15.6% | 0.91 | 17.1% | 3.49% | 0.057 | 8.2% | 0.99 | 1.03 | 1.03 |
+| har-quintile-fixed-full | 13.1% | 14.9% | 0.89 | 18.1% | 3.19% | 0.048 | 7.7% | 0.98 | 2.33 | 0.80 |
+| har-quintile-fixed-shrunk | 13.1% | 14.9% | 0.89 | 18.1% | 3.19% | 0.048 | 7.7% | 0.98 | 2.33 | 0.80 |
 
 ## Primary vs benchmarks (stationary block bootstrap, full sample)
 
-- Sharpe minus plain scaler: -0.03 [-0.06, 0.00], one-sided p 0.960
-- MaxDD minus plain scaler: -0.1% [-1.7%, 1.5%], p(improves) 0.518
-- Sharpe minus buy-and-hold: 0.02 [-0.08, 0.12], one-sided p 0.364
-- Spanning alpha vs buy-and-hold: -0.38%/yr [-1.63%, 0.68%], one-sided p 0.734 (189 months)
+- Sharpe minus plain scaler: -0.02 [-0.06, 0.01], one-sided p 0.946
+- MaxDD minus plain scaler: 0.0% [-1.6%, 1.6%], p(improves) 0.512
+- Sharpe minus buy-and-hold: 0.03 [-0.07, 0.13], one-sided p 0.362
+- Spanning alpha vs buy-and-hold: -0.42%/yr [-1.60%, 0.61%], one-sided p 0.770 (189 months)
 
 ## Multiple testing (registered grid)
 
-- Variants: 16; effective (clustered at ρ>0.95): 2; months: 189
-- Primary Sharpe 1.01; best variant `ewma-band-fixed-shrunk` at 1.04
-- Expected max Sharpe from noise: 0.11 at N=16, 0.03 at N=2
-- PSR (primary vs 0): 1.000; DSR at N: 1.000; DSR at N_eff: 1.000
-- MinTRL to reject zero skill at 95%: 3.0 years
+- Variants: 16; effective (clustered at ρ>0.95): 1; months: 189
+- Primary Sharpe 0.92; best variant `ewma-band-fixed-shrunk` at 0.98
+- Expected max Sharpe from noise: 0.08 at N=16, 0.00 at N=1
+- PSR (primary vs 0): 1.000; DSR at N: 0.999; DSR at N_eff: 1.000
+- MinTRL to reject zero skill at 95%: 3.5 years
 
 Total-return PSR/DSR above mostly measure index beta. The inference that matters is on the **active return over the plain scaler**:
-- Primary active Sharpe -0.59; best active variant `har-band-proportional-full` at -0.35; expected max active Sharpe from noise 0.19 at N=16
+- Primary active Sharpe -0.57; best active variant `har-band-proportional-full` at -0.16; expected max active Sharpe from noise 0.31 at N=16
 - Active PSR 0.001; active DSR 0.000; MinTRL for the active return inf years
-- CSCV: PBO 0.697 over 3000 splits; degradation slope -0.97; P(OOS<0) 0.000
+- CSCV: PBO 0.437 over 3000 splits; degradation slope -1.04; P(OOS<0) 0.000
 
 Sharpe is reported, not used as the pass criterion: on this sample the best of 16 noise variants would show a Sharpe near the expected-max figure above. The pass criteria are the risk metrics at the top of this page.

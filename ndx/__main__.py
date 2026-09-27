@@ -22,7 +22,7 @@ import sys
 
 import pandas as pd
 
-from . import backtest, config as C, data, lega, monitor, premium, report, volforecast
+from . import backtest, config as C, data, lega, legb, monitor, premium, report, volforecast
 
 log = logging.getLogger("ndx")
 STATE = C.ROOT / "state"
@@ -135,6 +135,13 @@ def run(offline: bool, nav: float, do_backtest: bool = True) -> int:
         append_trial_log(table, mt, panel_hash)
         pt = premium.run(panel, gate)
         report.write_premium(pt)
+        try:
+            lb = legb.run(panel, f, offline=offline)
+            legb.write_report(lb)
+        except Exception as e:  # noqa: BLE001
+            log.warning("leg B backtest failed: %s", e)
+            legb.write_report({"note": f"leg B backtest failed: {e}"})
+        (C.REPORTS / "data_status.md").write_text(data.status_markdown())
         report.write_json(st, table, mt, pt, f, weights)
         try:
             report.charts(panel, f, weights, rets)

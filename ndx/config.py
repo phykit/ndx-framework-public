@@ -26,6 +26,7 @@ FRED_SERIES = {
 EQUITY_TICKERS = {
     "spx": {"stooq": "^spx", "yahoo": "^GSPC"},
     "ndx_ohlc": {"stooq": "^ndx", "yahoo": "^NDX"},   # OHLC for range-based RV
+    "qqq": {"stooq": "qqq.us", "yahoo": "QQQ"},        # settlement prices for leg B
 }
 CBOE_CSV = "https://cdn.cboe.com/api/global/us_indices/daily_prices/{sym}_History.csv"
 CBOE_SERIES = {

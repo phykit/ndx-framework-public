@@ -207,3 +207,59 @@ def test_end_to_end_offline(tmp_path, monkeypatch, panel):
     assert (tmp_path / "docs" / "TRIAL_LOG.csv").exists()
     txt = (tmp_path / "reports" / "backtest.md").read_text()
     assert "Multiple testing" in txt and "DSR" in txt
+
+
+# ------------------------------------------------------------ leg B
+def _synthetic_chain(entry, expiry, spot, iv=0.20, rng=None):
+    from scipy.stats import norm
+    rng = rng or np.random.default_rng(0)
+    T = 30 / 365
+    rows = []
+    for k in np.arange(round(spot * 0.85), round(spot * 1.05), 1.0):
+        d1 = (np.log(spot / k) + 0.5 * iv ** 2 * T) / (iv * np.sqrt(T))
+        d2 = d1 - iv * np.sqrt(T)
+        put = k * norm.cdf(-d2) - spot * norm.cdf(-d1)
+        delta = norm.cdf(d1) - 1
+        mid = max(put, 0.01)
+        rows.append(dict(date=entry, expiration=expiry, strike=k, bid=mid * 0.98, ask=mid * 1.02, vol=iv, delta=delta))
+    return pd.DataFrame(rows)
+
+
+def test_legb_third_fridays_and_cycles(panel):
+    from ndx import legb
+    fr = legb.third_fridays(pd.Timestamp("2024-01-01"), pd.Timestamp("2024-12-31"))
+    assert len(fr) == 12 and all(d.weekday() == 4 for d in fr) and all(15 <= d.day <= 21 for d in fr)
+    qqq = (panel["ndx"] / 40).rename("close")
+    cycles = legb.build_cycles(qqq, pd.Timestamp("2015-01-01"))
+    assert len(cycles) > 50
+    assert all(c["entry"] < c["settle"] <= c["expiry"] for c in cycles)
+
+
+def test_legb_select_put_targets_30_delta():
+    from ndx import legb
+    ch = _synthetic_chain(pd.Timestamp("2024-01-22"), pd.Timestamp("2024-02-16"), 400.0)
+    sel = legb.select_put(ch, 400.0)
+    assert sel is not None and abs(sel["delta"] - (-0.30)) < 0.05 and sel["strike"] < 400
+
+
+def test_legb_simulate_and_evaluate(panel, fc):
+    from ndx import legb
+    qqq = (panel["ndx"] / 40).rename("close")
+    cycles = legb.build_cycles(qqq, pd.Timestamp("2015-01-01"))[:60]
+    rng = np.random.default_rng(1)
+    chains = pd.concat([_synthetic_chain(c["entry"], c["expiry"], float(qqq.loc[c["entry"]]),
+                                         iv=float(fc["rv21"].loc[:c["entry"]].iloc[-1] * 1.2 + 0.02), rng=rng) for c in cycles])
+    cash = pd.Series(0.0001, index=panel.index)
+    sim = legb.simulate(cycles, chains, qqq, fc, cash)
+    assert len(sim) == 60 and (sim["skipped"] == "").all()
+    # hand check one cycle
+    r = sim.iloc[0]
+    unit = (r["bid"] * 100 - 2 * legb.COMMISSION - max(r["strike"] - r["settle_px"], 0) * 100) / (r["strike"] * 100)
+    assert r["unit_return"] == pytest.approx(unit)
+    assert r["B-const"] == pytest.approx(unit + r["cash"])
+    assert 0 <= r["size_B-har"] <= 1
+    res = legb.evaluate(sim)
+    assert set(res["metrics"]) == set(legb.VARIANTS)
+    assert "precondition_const_mean_positive" in res["criteria"]
+    legb.write_report(res)
+    assert (C.REPORTS / "legb.md").exists()

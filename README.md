@@ -4,7 +4,7 @@ A pre-registered, free-data research pipeline for holding Nasdaq-100 exposure wi
 
 It began as a three-model "fragility" framework (equity risk premium spread; LLM news-implied fair value; market conditions composite). Two prior-art reviews, `docs/PRIOR_ART.md` and `docs/PROFITABLE_MODEL_BUILDING.md`, showed that the prediction ambitions were unsupported and the volatility forecast was the asset, so the project was restructured before its first real-data run. `docs/DECISIONS.md` records that.
 
-**Binding document:** [`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md). Rules, grid, costs, pass criteria, prior, incubation, sizing, kill rules and operational defaults are fixed there. Changes are new registrations.
+**Binding documents:** [`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md) (leg A; registration 2 of 28 September 2026 makes the plain scaler the live rule after registration 1's primary failed) and [`docs/PREREGISTRATION_LEGB.md`](docs/PREREGISTRATION_LEGB.md) (leg B, sized short put premium, registered before any chain data was loaded). Changes are new registrations; `docs/DECISIONS.md` is the log.
 
 ## What runs daily (GitHub Actions, 22:30 UTC on weekdays)
 
@@ -14,6 +14,8 @@ It began as a three-model "fragility" framework (equity risk premium spread; LLM
 4. Leg A weight for all 16 registered variants and the two benchmarks; contract rounding at the configured NAV; `state/target.json` and `reports/latest.md`.
 5. Backtest of every variant with costs; risk-metric pass criteria against the plain scaler; block-bootstrap comparisons; PSR, DSR, MinTRL, CSCV; forecast-quality table; the trial log.
 6. The Nasdaq-100 variance-premium test and the switch test on the Cboe option-writing indices.
+7. Leg B backtest on QQQ end-of-day put chains (DoltHub, cached one entry date per cycle) against its registered criteria; `reports/legb.md`.
+8. The forward record of the live rule from 28 September 2026: `reports/live.md`.
 
 Outputs: `reports/latest.md`, `reports/backtest.md`, `reports/premium.md`, `reports/forecast_quality.md`, `reports/lega.png`, `reports/equity.png`, `reports/dashboard.json`, `docs/TRIAL_LOG.csv`.
 
@@ -29,6 +31,7 @@ ndx/lega.py         the exposure rule, the 16-variant grid, benchmarks, contract
 ndx/backtest.py     accounting, metrics, bootstrap comparisons, multiple-testing report
 ndx/stats.py        block bootstrap, PSR/MinTRL/DSR, effective trials, CSCV, CUSUM, drawdown cutoff
 ndx/premium.py      Carr-Wu premium test and the switch test
+ndx/legb.py         leg B: chain loader, cycle builder, put-write simulator with sizing variants, evaluation
 ndx/monitor.py      live monitoring (CUSUM, drawdown cutoff, process bands)
 ndx/report.py       markdown, JSON and charts
 state/override.json multiplier / reduce-only / no-trade, read before sizing

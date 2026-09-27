@@ -1,0 +1,27 @@
+{
+ "asof": "2026-09-25",
+ "ndx": 30608.130859375,
+ "vxn": null,
+ "rv21": 0.16097080655292254,
+ "fc_ewma": 0.19407335057142458,
+ "fc_har": 0.11820567348108746,
+ "sigma_lr": 0.2488300497026082,
+ "state_high": false,
+ "weight": 1.0,
+ "weight_plain": 1.0,
+ "nav_gbp": 150000.0,
+ "contracts": 3,
+ "target_contracts": 3.1854280958203827,
+ "implied_weight": 0.9417886418269231,
+ "gate_calm": true,
+ "weight_1m_ago": 1.0,
+ "override": {
+  "multiplier": 1.0,
+  "reduce_only": false,
+  "no_trade": false
+ },
+ "data_gate_problems": [
+  "VXN missing for the last five sessions"
+ ],
+ "effective_target_contracts": 3
+}

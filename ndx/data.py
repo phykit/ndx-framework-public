@@ -8,7 +8,9 @@ Raw closes are stored; nothing is back-adjusted.
 from __future__ import annotations
 
 import io
+import json
 import logging
+import os
 import time
 
 import pandas as pd
@@ -17,7 +19,10 @@ import requests
 from . import config as C
 
 log = logging.getLogger(__name__)
-UA = {"User-Agent": "Mozilla/5.0 (ndx-framework research pipeline)"}
+UA = {"User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"),
+      "Accept": "text/csv,text/plain,*/*"}
+STATUS: dict[str, dict] = {}     # series -> {source, rows, last} for reports/data_status.md
 
 
 def _cache_path(name: str):
@@ -44,12 +49,20 @@ def _get(url: str, tries: int = 3, timeout: int = 30) -> str:
     for i in range(tries):
         try:
             r = requests.get(url, headers=UA, timeout=timeout)
-            r.raise_for_status()
+            if r.status_code != 200:
+                raise RuntimeError(f"HTTP {r.status_code}: {r.text[:120]!r}")
             return r.text
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(2 * (i + 1))
     raise RuntimeError(f"GET failed: {url}: {last}")
+
+
+def _note(name: str, source: str, s: pd.Series | pd.DataFrame | None) -> None:
+    if s is None or len(s) == 0:
+        STATUS[name] = dict(source=source, rows=0, last=None)
+    else:
+        STATUS[name] = dict(source=source, rows=int(len(s)), last=str(s.index[-1].date()))
 
 
 def _merge_cache(name: str, new: pd.DataFrame) -> pd.DataFrame:
@@ -64,19 +77,38 @@ def _merge_cache(name: str, new: pd.DataFrame) -> pd.DataFrame:
 
 
 # ------------------------------------------------------------------ FRED
+def _fred_csv(series_id: str) -> pd.Series:
+    txt = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}")
+    df = pd.read_csv(io.StringIO(txt))
+    df.columns = ["date", "value"]
+    return pd.Series(pd.to_numeric(df["value"], errors="coerce").values,
+                     index=pd.to_datetime(df["date"])).dropna()
+
+
+def _fred_api(series_id: str) -> pd.Series:
+    key = os.environ.get("FRED_API_KEY", "")
+    if not key:
+        raise RuntimeError("FRED_API_KEY not set")
+    txt = _get("https://api.stlouisfed.org/fred/series/observations"
+               f"?series_id={series_id}&api_key={key}&file_type=json")
+    obs = json.loads(txt)["observations"]
+    s = pd.Series([o["value"] for o in obs], index=pd.to_datetime([o["date"] for o in obs]))
+    return pd.to_numeric(s, errors="coerce").dropna()
+
+
 def fred(name: str, series_id: str, offline: bool = False) -> pd.Series | None:
     if not offline:
-        try:
-            txt = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}")
-            df = pd.read_csv(io.StringIO(txt))
-            df.columns = ["date", "value"]
-            s = pd.Series(pd.to_numeric(df["value"], errors="coerce").values,
-                          index=pd.to_datetime(df["date"]), name=name).dropna()
-            if len(s):
-                return _merge_cache(name, s.to_frame()).iloc[:, 0].rename(name)
-        except Exception as e:  # noqa: BLE001
-            log.warning("FRED %s failed (%s); using cache", series_id, e)
+        for label, fn in (("fred-csv", _fred_csv), ("fred-api", _fred_api)):
+            try:
+                s = fn(series_id)
+                if len(s):
+                    out = _merge_cache(name, s.rename(name).to_frame()).iloc[:, 0].rename(name)
+                    _note(name, label, out)
+                    return out
+            except Exception as e:  # noqa: BLE001
+                log.warning("%s %s failed: %s", label, series_id, e)
     c = read_cache(name)
+    _note(name, "cache" if c is not None else "missing", c)
     return None if c is None else c.iloc[:, 0].rename(name)
 
 
@@ -107,10 +139,14 @@ def equity_ohlc(name: str, offline: bool = False) -> pd.DataFrame | None:
             try:
                 df = fn(spec[key])
                 if len(df) > 250:
-                    return _merge_cache(name, df)
+                    out = _merge_cache(name, df)
+                    _note(name, src, out)
+                    return out
             except Exception as e:  # noqa: BLE001
                 log.warning("%s %s failed (%s)", src, spec[key], e)
-    return read_cache(name)
+    c = read_cache(name)
+    _note(name, "cache" if c is not None else "missing", c)
+    return c
 
 
 # ------------------------------------------------------------------ Cboe
@@ -125,22 +161,76 @@ def cboe(name: str, symbol: str, offline: bool = False) -> pd.Series | None:
             s = pd.Series(pd.to_numeric(df[vcol], errors="coerce").values,
                           index=pd.to_datetime(df[dcol]), name=name).dropna()
             if len(s):
-                return _merge_cache(name, s.to_frame()).iloc[:, 0].rename(name)
+                out = _merge_cache(name, s.to_frame()).iloc[:, 0].rename(name)
+                _note(name, "cboe", out)
+                return out
         except Exception as e:  # noqa: BLE001
             log.warning("Cboe %s failed (%s); using cache", symbol, e)
     c = read_cache(name)
+    _note(name, "cache" if c is not None else "missing", c)
     return None if c is None else c.iloc[:, 0].rename(name)
+
+
+# ------------------------------------------------------------------ Treasury (T-bill fallback)
+TREASURY_BILLS = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+                  "daily-treasury-rates.csv/all/all?type=daily_treasury_bill_rates&field_tdr_date_value=all")
+
+
+def treasury_tbill(offline: bool = False) -> pd.Series | None:
+    name = "tbill_treasury"
+    if not offline:
+        try:
+            df = pd.read_csv(io.StringIO(_get(TREASURY_BILLS, timeout=90)))
+            col = next(c for c in df.columns if "13 WEEKS" in c.upper() and "DISCOUNT" in c.upper())
+            s = pd.Series(pd.to_numeric(df[col], errors="coerce").values,
+                          index=pd.to_datetime(df["Date"]), name=name).dropna().sort_index()
+            if len(s):
+                out = _merge_cache(name, s.to_frame()).iloc[:, 0].rename(name)
+                _note(name, "treasury.gov", out)
+                return out
+        except Exception as e:  # noqa: BLE001
+            log.warning("treasury.gov bills failed (%s)", e)
+    c = read_cache(name)
+    _note(name, "cache" if c is not None else "missing", c)
+    return None if c is None else c.iloc[:, 0].rename(name)
+
+
+def cash_series(panel: pd.DataFrame) -> pd.Series:
+    """Daily cash return from the 3-month bill; zero where unavailable."""
+    if "tbill" in panel:
+        return (panel["tbill"].ffill() / 100 / C.TRADING_DAYS).fillna(0.0)
+    return pd.Series(0.0, index=panel.index)
+
+
+def _combine(primary: pd.Series | None, fallback: pd.Series | None) -> pd.Series | None:
+    if primary is None:
+        return fallback
+    if fallback is None:
+        return primary
+    return primary.combine_first(fallback)
 
 
 # ------------------------------------------------------------------ panel
 def load_panel(offline: bool = False) -> pd.DataFrame:
     """Daily panel on the NDX calendar. Daily series are forward-filled for at
-    most five days (holidays), never backward."""
+    most five days (holidays), never backward. Volatility indices come from
+    FRED with Cboe's own files as the fallback; the bill rate from FRED with
+    treasury.gov as the fallback."""
+    STATUS.clear()
     cols: dict[str, pd.Series] = {}
     for k, sid in C.FRED_SERIES.items():
         s = fred(k, sid, offline)
         if s is not None:
             cols[k] = s
+    for k, sym in C.CBOE_VOL_FALLBACK.items():
+        fb = cboe(f"{k}_cboe", sym, offline)
+        combined = _combine(cols.get(k), fb)
+        if combined is not None:
+            cols[k] = combined
+    if "tbill" not in cols:
+        tb = treasury_tbill(offline)
+        if tb is not None:
+            cols["tbill"] = tb
     ohlc = equity_ohlc("ndx_ohlc", offline)
     if ohlc is not None:
         for c in ("open", "high", "low"):
@@ -157,6 +247,8 @@ def load_panel(offline: bool = False) -> pd.DataFrame:
 
     if "ndx" not in cols:
         raise RuntimeError("NDX close unavailable: cannot build panel")
+    if "ndx" in cols and ohlc is not None:
+        cols["ndx"] = _combine(cols["ndx"], ohlc["close"])
     cal = cols["ndx"].dropna().index
     cal = cal[cal >= pd.Timestamp("1990-01-01")]
     panel = pd.DataFrame(index=cal)
@@ -164,6 +256,13 @@ def load_panel(offline: bool = False) -> pd.DataFrame:
         v = v[~v.index.duplicated(keep="last")].sort_index()
         panel[k] = v.reindex(cal.union(v.index)).ffill(limit=5).reindex(cal)
     return panel
+
+
+def status_markdown() -> str:
+    L = ["# Data status", "", "| Series | Source this run | Rows | Last date |", "|---|---|---|---|"]
+    for k, v in sorted(STATUS.items()):
+        L.append(f"| {k} | {v['source']} | {v['rows']} | {v['last'] or 'n/a'} |")
+    return "\n".join(L) + "\n"
 
 
 def data_gate(panel: pd.DataFrame, asof: pd.Timestamp | None = None,

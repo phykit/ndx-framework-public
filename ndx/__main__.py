@@ -76,6 +76,9 @@ def run(offline: bool, nav: float, do_backtest: bool = True) -> int:
     panel = data.load_panel(offline=offline)
     panel = panel.loc[C.SAMPLE_START:]
     problems = data.data_gate(panel)
+    (C.REPORTS / "data_status.md").write_text(data.status_markdown())
+    if "tbill" not in panel:
+        log.warning("No bill rate available: cash return set to zero for this run")
     if problems:
         for p in problems:
             log.error("DATA GATE: %s", p)
@@ -94,7 +97,7 @@ def run(offline: bool, nav: float, do_backtest: bool = True) -> int:
 
     if do_backtest:
         table, rets, comp = backtest.evaluate(panel, weights, f)
-        cash = (panel["tbill"].ffill() / 100 / C.TRADING_DAYS).fillna(0.0)
+        cash = data.cash_series(panel)
         mt = backtest.multiple_testing_report(rets, cash, lega.variant_id(C.PRIMARY))
         fq = volforecast.forecast_quality(f)
         pe = pass_evaluation(table)

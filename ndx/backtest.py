@@ -20,8 +20,8 @@ from . import stats as S
 
 def strategy_returns(panel: pd.DataFrame, weights: pd.DataFrame) -> pd.DataFrame:
     r = panel["ndx"].pct_change()
-    cash = (panel["tbill"].ffill() / 100 / C.TRADING_DAYS) if "tbill" in panel else pd.Series(0.0, index=panel.index)
-    cash = cash.fillna(0.0)
+    from .data import cash_series
+    cash = cash_series(panel)
     out = {}
     for col in weights:
         w = weights[col]
@@ -101,7 +101,8 @@ def evaluate(panel: pd.DataFrame, weights: pd.DataFrame, f: pd.DataFrame,
              start: str = C.EVAL_START) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     """Returns (metrics table, daily returns, comparisons vs benchmarks)."""
     rets = strategy_returns(panel, weights).loc[start:]
-    cash = (panel["tbill"].ffill() / 100 / C.TRADING_DAYS).fillna(0.0) if "tbill" in panel else pd.Series(0.0, index=panel.index)
+    from .data import cash_series
+    cash = cash_series(panel)
     target = f["sigma_lr"]
     periods = {"full": (start, None), "IS": (start, C.IS_END), "OOS": (C.OOS_START, None)}
     rows = []

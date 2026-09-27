@@ -33,6 +33,9 @@ CBOE_SERIES = {
     "bxnt": "BXNT",            # Nasdaq-100 BuyWrite (Thursday roll)
     "bxn": "BXN",
 }
+# Cboe's own files as fallback for the volatility indices when FRED is unavailable
+# (VXN and VIX3M from 2009 there; FRED is longer, so FRED is preferred where present).
+CBOE_VOL_FALLBACK = {"vxn": "VXN", "vix": "VIX", "vix3m": "VIX3M"}
 
 # ------------------------------------------------------------ sample
 SAMPLE_START = "2001-02-02"    # first VXN observation

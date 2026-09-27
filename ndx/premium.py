@@ -133,7 +133,8 @@ def switch_test(panel: pd.DataFrame, index_name: str, gate: pd.Series, start: st
     otherwise, with the gate read at the previous month end (monthly cycle)."""
     px = panel[index_name].dropna()
     r = px.pct_change()
-    cash = (panel["tbill"].ffill() / 100 / C.TRADING_DAYS).fillna(0.0).reindex(r.index).fillna(0.0)
+    from .data import cash_series
+    cash = cash_series(panel).reindex(r.index).fillna(0.0)
     g = gate.reindex(px.index).ffill()
     g_m = g.resample("ME").last().reindex(px.index, method="ffill").shift(1)  # decided at month end, applied next month
     on = (g_m >= 0.5).astype(float)

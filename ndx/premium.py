@@ -51,6 +51,47 @@ def vs_pnl_volpoints(close: pd.Series, iv: pd.Series, h: int = C.H) -> pd.Series
     return pnl.reindex(starts.values).dropna()
 
 
+def log_ratio_overlapping(close: pd.Series, iv: pd.Series, h: int = C.H) -> pd.Series:
+    """Daily overlapping log(RV_fwd / IV^2); inference needs a block bootstrap."""
+    r = np.log(close).diff()
+    rv_fwd = (r ** 2).rolling(h).mean().shift(-h) * C.TRADING_DAYS
+    return np.log(rv_fwd / (iv / 100) ** 2).dropna()
+
+
+def log_ratio_calendar(close: pd.Series, iv: pd.Series, days: int = 30) -> pd.Series:
+    """Windows matched to the index definition: realised variance over the
+    trading days in (t, t + 30 calendar days], non-overlapping monthly starts."""
+    r = np.log(close).diff()
+    starts = close.index.to_series().groupby(close.index.to_period("M")).first().values
+    out = {}
+    for t in starts:
+        t = pd.Timestamp(t)
+        seg = r.loc[t + pd.Timedelta(days=1): t + pd.Timedelta(days=days)]
+        if len(seg) < 15 or pd.isna(iv.get(t)):
+            continue
+        rv = (seg ** 2).mean() * C.TRADING_DAYS
+        out[t] = np.log(rv / (iv.loc[t] / 100) ** 2)
+    return pd.Series(out)
+
+
+def by_year(lr: pd.Series) -> pd.DataFrame:
+    g = lr.groupby(lr.index.year)
+    df = pd.DataFrame({"mean": g.mean(), "n": g.size(), "share_negative": g.apply(lambda x: (x < 0).mean())})
+    df.index.name = "year"
+    return df
+
+
+def by_iv_tercile(lr: pd.Series, iv: pd.Series) -> pd.DataFrame:
+    """Premium conditional on the implied-vol level at the window start."""
+    iv_s = iv.reindex(lr.index)
+    q = pd.qcut(iv_s.rank(method="first"), 3, labels=["low IV", "mid IV", "high IV"])
+    g = lr.groupby(q, observed=True)
+    df = pd.DataFrame({"mean": g.mean(), "n": g.size(), "share_negative": g.apply(lambda x: (x < 0).mean()),
+                       "iv_mean": iv_s.groupby(q, observed=True).mean()})
+    df.index.name = "tercile"
+    return df
+
+
 def _summarise(x: pd.Series, label: str, seed: int) -> dict:
     b = S.boot_mean(x.values, n_boot=C.BOOTSTRAP_N, mean_block=3, seed=seed)
     return dict(series=label, n=b["n"], mean=b["mean"], ci_lo=b["ci_lo"], ci_hi=b["ci_hi"],
@@ -119,6 +160,41 @@ def run(panel: pd.DataFrame, gate: pd.Series | None = None) -> dict:
         decided = [v for k, v in crit.items() if isinstance(v, bool)]
         out["pass"] = bool(all(decided)) if decided and crit.get("ndx_at_least_min_ratio_of_spx") is not None else None
     out["criteria"] = crit
+
+    # ---- robustness (reported, not criteria)
+    rob = {}
+    start = C.PREMIUM["start"]
+    try:
+        ov = log_ratio_overlapping(panel["ndx"], panel["vxn"]).loc[start:]
+        b = S.boot_mean(ov.values, n_boot=C.BOOTSTRAP_N, mean_block=21, seed=C.SEED)
+        rob["ndx_overlapping_daily"] = dict(mean=b["mean"], ci_lo=b["ci_lo"], ci_hi=b["ci_hi"], p_lt_zero=b["p_lt_zero"], n=b["n"])
+        cal = log_ratio_calendar(panel["ndx"], panel["vxn"]).loc[start:]
+        b = S.boot_mean(cal.values, n_boot=C.BOOTSTRAP_N, mean_block=3, seed=C.SEED)
+        rob["ndx_30_calendar_days"] = dict(mean=b["mean"], ci_lo=b["ci_lo"], ci_hi=b["ci_hi"], p_lt_zero=b["p_lt_zero"], n=b["n"])
+        ex = lr_ndx.loc[start:]
+        ex = ex[~((ex.index >= "2020-02-01") & (ex.index <= "2020-04-30"))]
+        b = S.boot_mean(ex.values, n_boot=C.BOOTSTRAP_N, mean_block=3, seed=C.SEED)
+        rob["ndx_excluding_feb_apr_2020"] = dict(mean=b["mean"], ci_lo=b["ci_lo"], ci_hi=b["ci_hi"], p_lt_zero=b["p_lt_zero"], n=b["n"])
+        rob["ndx_by_year"] = by_year(lr_ndx.loc[start:]).round(3).reset_index().to_dict(orient="records")
+        rob["ndx_by_iv_tercile"] = by_iv_tercile(lr_ndx.loc[start:], panel["vxn"]).round(3).reset_index().to_dict(orient="records")
+        if lr_spx is not None:
+            rob["spx_by_year"] = by_year(lr_spx.loc[start:]).round(3).reset_index().to_dict(orient="records")
+            ovs = log_ratio_overlapping(panel["spx"], panel["vix"]).loc[start:]
+            b = S.boot_mean(ovs.values, n_boot=C.BOOTSTRAP_N, mean_block=21, seed=C.SEED)
+            rob["spx_overlapping_daily"] = dict(mean=b["mean"], ci_lo=b["ci_lo"], ci_hi=b["ci_hi"], p_lt_zero=b["p_lt_zero"], n=b["n"])
+        if "volq" in panel and panel["volq"].notna().sum() > 500:
+            lv = log_ratio(panel["ndx"], panel["volq"]).dropna()
+            vx = lr_ndx.reindex(lv.index).dropna()
+            lv = lv.reindex(vx.index)
+            b = S.boot_mean(lv.values, n_boot=C.BOOTSTRAP_N, mean_block=3, seed=C.SEED)
+            b2 = S.boot_mean(vx.values, n_boot=C.BOOTSTRAP_N, mean_block=3, seed=C.SEED)
+            rob["volq_cross_check"] = dict(volq_mean=b["mean"], volq_ci=[b["ci_lo"], b["ci_hi"]], vxn_same_window_mean=b2["mean"],
+                                          n=b["n"], first=str(lv.index[0].date()), corr=float(np.corrcoef(lv.values, vx.values)[0, 1]))
+        else:
+            rob["volq_cross_check"] = "VOLQ history unavailable"
+    except Exception as e:  # noqa: BLE001
+        rob["error"] = str(e)
+    out["robustness"] = rob
 
     # ---- switch test on Cboe benchmark indices
     if gate is not None:

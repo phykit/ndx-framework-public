@@ -205,6 +205,32 @@ def treasury_tbill(offline: bool = False) -> pd.Series | None:
     return None if c is None else c.iloc[:, 0].rename(name)
 
 
+NASDAQ_HIST = ("https://api.nasdaq.com/api/quote/VOLQ/historical?assetclass=index"
+               "&fromdate=2019-01-01&todate={today}&limit=10000")
+
+
+def volq(offline: bool = False) -> pd.Series | None:
+    """Nasdaq-100 Volatility Index (VOLQ) history, best effort from Nasdaq's
+    quote API; cached. Used only as a cross-check in the premium test."""
+    name = "volq"
+    if not offline:
+        try:
+            import datetime as _dt
+            txt = _get(NASDAQ_HIST.format(today=_dt.date.today().isoformat()), tries=1, timeout=40)
+            rows = json.loads(txt)["data"]["tradesTable"]["rows"]
+            s = pd.Series([float(str(r["close"]).replace(",", "")) for r in rows],
+                          index=pd.to_datetime([r["date"] for r in rows]), name=name).sort_index()
+            if len(s) > 100:
+                out = _merge_cache(name, s.to_frame()).iloc[:, 0].rename(name)
+                _note(name, "nasdaq-api", out)
+                return out
+        except Exception as e:  # noqa: BLE001
+            log.warning("VOLQ failed (%s)", e)
+    c = read_cache(name)
+    _note(name, "cache" if c is not None else "missing", c)
+    return None if c is None else c.iloc[:, 0].rename(name)
+
+
 def cash_series(panel: pd.DataFrame) -> pd.Series:
     """Daily cash return from the 3-month bill; zero where unavailable."""
     if "tbill" in panel:
@@ -241,6 +267,9 @@ def load_panel(offline: bool = False) -> pd.DataFrame:
         tb = treasury_tbill(offline)
         if tb is not None:
             cols["tbill"] = tb
+    vq = volq(offline)
+    if vq is not None:
+        cols["volq"] = vq
     ohlc = equity_ohlc("ndx_ohlc", offline)
     if ohlc is not None:
         for c in ("open", "high", "low"):

@@ -181,6 +181,35 @@ def write_premium(pt: dict) -> None:
     for k, v in pt.get("criteria", {}).items():
         L.append(f"- {k}: **{v}**")
     L += ["", f"## Verdict: **{'PASS' if pt.get('pass') else ('FAIL' if pt.get('pass') is False else 'UNDETERMINED')}**", ""]
+    rob = pt.get("robustness") or {}
+    if rob:
+        L += ["## Robustness (reported, not criteria; 2010 onward)", ""]
+        for key, label in (("ndx_overlapping_daily", "NDX, daily overlapping windows (block 21)"),
+                           ("ndx_30_calendar_days", "NDX, 30-calendar-day windows (index definition)"),
+                           ("ndx_excluding_feb_apr_2020", "NDX, excluding Feb to Apr 2020"),
+                           ("spx_overlapping_daily", "SPX, daily overlapping windows (block 21)")):
+            r = rob.get(key)
+            if isinstance(r, dict):
+                L.append(f"- {label}: mean {_f(r['mean'], 3)} [{_f(r['ci_lo'], 3)}, {_f(r['ci_hi'], 3)}], p(mean<0) {_f(r['p_lt_zero'], 3)}, n {r['n']}")
+        vq = rob.get("volq_cross_check")
+        if isinstance(vq, dict):
+            L.append(f"- VOLQ cross-check from {vq['first']} ({vq['n']} months): log premium on VOLQ {_f(vq['volq_mean'], 3)} "
+                     f"[{_f(vq['volq_ci'][0], 3)}, {_f(vq['volq_ci'][1], 3)}] vs VXN {_f(vq['vxn_same_window_mean'], 3)} on the same windows; correlation {_f(vq['corr'])}")
+        elif vq:
+            L.append(f"- VOLQ cross-check: {vq}")
+        if rob.get("ndx_by_iv_tercile"):
+            L += ["", "| VXN tercile at start | Mean VXN | Mean log premium | n | Share negative |", "|---|---|---|---|---|"]
+            for r in rob["ndx_by_iv_tercile"]:
+                L.append(f"| {r['tercile']} | {_f(r['iv_mean'], 1)} | {_f(r['mean'], 3)} | {r['n']} | {_f(r['share_negative'], 2)} |")
+        if rob.get("ndx_by_year"):
+            spx_years = {r["year"]: r for r in rob.get("spx_by_year", [])}
+            L += ["", "| Year | NDX mean | NDX share neg | SPX mean | SPX share neg |", "|---|---|---|---|---|"]
+            for r in rob["ndx_by_year"]:
+                sr = spx_years.get(r["year"], {})
+                L.append(f"| {r['year']} | {_f(r['mean'], 3)} | {_f(r['share_negative'], 2)} | {_f(sr.get('mean'), 3)} | {_f(sr.get('share_negative'), 2)} |")
+        if rob.get("error"):
+            L.append(f"- robustness error: {rob['error']}")
+        L.append("")
     if pt.get("switch"):
         L += ["## Switch test on Cboe option-writing indices (gate read at prior month end)", "",
               "| Index | Switched Sharpe | Unconditioned Sharpe | Switched MaxDD | Unconditioned MaxDD | ΔMaxDD [95% CI] | p(improves) | Share on |",

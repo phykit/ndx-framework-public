@@ -35,7 +35,8 @@ OTM_FALLBACK = 0.07
 MIN_DTE, MAX_DTE = 25, 35
 MAX_SPREAD = 0.08
 COMMISSION = 0.65          # per contract per side
-CHAIN_CACHE = "legb_chains_spy"
+CHAIN_CACHE = "legb_chains_spy_v2"
+ENTRY_SLACK_DAYS = 4       # the database is a sampled snapshot; use the first date on or after entry
 VARIANTS = ("B-const", "B-har", "B-vxn", "B-rv", "B-switch")
 PRIMARY_B = "B-har"
 
@@ -93,10 +94,14 @@ def diagnostics(sample_date: pd.Timestamp) -> dict:
     return out
 
 
-def fetch_puts(date: pd.Timestamp, expiry: pd.Timestamp) -> pd.DataFrame:
+def fetch_puts(entry: pd.Timestamp) -> pd.DataFrame:
+    """All SPY put rows on the first database date on or after `entry` (within
+    ENTRY_SLACK_DAYS) with expirations 25 to 35 calendar days after that date."""
+    d0, d1 = entry.date(), (entry + pd.Timedelta(days=ENTRY_SLACK_DAYS)).date()
+    e0, e1 = (entry + pd.Timedelta(days=MIN_DTE)).date(), (entry + pd.Timedelta(days=MAX_DTE + ENTRY_SLACK_DAYS)).date()
     sql = (f"SELECT `date`, expiration, strike, bid, ask, vol, delta FROM option_chain "
-           f"WHERE act_symbol = '{SYMBOL}' AND `date` = '{date.date()}' "
-           f"AND expiration = '{expiry.date()}' AND LOWER(call_put) = 'put' LIMIT 500")
+           f"WHERE act_symbol = '{SYMBOL}' AND `date` BETWEEN '{d0}' AND '{d1}' "
+           f"AND expiration BETWEEN '{e0}' AND '{e1}' AND LOWER(call_put) = 'put' LIMIT 2000")
     df = _dolt(sql)
     if df.empty:
         return df
@@ -104,60 +109,83 @@ def fetch_puts(date: pd.Timestamp, expiry: pd.Timestamp) -> pd.DataFrame:
         df[c] = pd.to_numeric(df[c], errors="coerce")
     df["date"] = pd.to_datetime(df["date"])
     df["expiration"] = pd.to_datetime(df["expiration"])
+    df["entry_key"] = entry
     return df
 
 
-def load_chains(entries: list[tuple[pd.Timestamp, pd.Timestamp]], offline: bool) -> pd.DataFrame:
-    """All put rows for the (entry date, expiry) pairs; fetches only the pairs
-    not already cached, so the daily run makes at most one or two queries."""
+def load_chains(entries: list[pd.Timestamp], offline: bool) -> pd.DataFrame:
+    """Put rows for each scheduled entry date; fetches only entries not cached."""
+    cols = ["entry_key", "date", "expiration", "strike", "bid", "ask", "vol", "delta"]
     cache = D.read_cache(CHAIN_CACHE)
-    if cache is not None:
+    if cache is not None and len(cache):
         cache = cache.reset_index()
-        cache["date"] = pd.to_datetime(cache["date"])
-        cache["expiration"] = pd.to_datetime(cache["expiration"])
-        have = set(zip(cache["date"], cache["expiration"]))
+        for c in ("entry_key", "date", "expiration"):
+            cache[c] = pd.to_datetime(cache[c])
+        have = set(cache["entry_key"])
     else:
-        cache = pd.DataFrame(columns=["date", "expiration", "strike", "bid", "ask", "vol", "delta"])
+        cache = pd.DataFrame(columns=cols)
         have = set()
     fetched = []
     if not offline:
-        for d, e in entries:
-            if (d, e) in have:
+        for e in entries:
+            if e in have:
                 continue
             try:
-                df = fetch_puts(d, e)
+                df = fetch_puts(e)
                 if df.empty:
-                    # holiday or missing day: mark as fetched-empty so we do not retry forever
-                    df = pd.DataFrame([dict(date=d, expiration=e, strike=np.nan, bid=np.nan, ask=np.nan, vol=np.nan, delta=np.nan)])
-                fetched.append(df)
+                    df = pd.DataFrame([dict(entry_key=e, date=e, expiration=pd.NaT, strike=np.nan, bid=np.nan,
+                                            ask=np.nan, vol=np.nan, delta=np.nan)])
+                fetched.append(df[cols])
             except Exception as ex:  # noqa: BLE001
-                log.warning("DoltHub %s/%s failed: %s", d.date(), e.date(), ex)
-                break   # stop on the first failure (rate limit or outage); resume next run
+                log.warning("DoltHub %s failed: %s", e.date(), ex)
+                break
     if fetched:
         cache = pd.concat([cache] + fetched, ignore_index=True)
-        cache = cache.drop_duplicates(subset=["date", "expiration", "strike"], keep="last")
-        D.write_cache(CHAIN_CACHE, cache.set_index("date"))
+        cache = cache.drop_duplicates(subset=["entry_key", "date", "expiration", "strike"], keep="last")
+        D.write_cache(CHAIN_CACHE, cache.set_index("entry_key"))
     D._note(CHAIN_CACHE, "dolthub" if fetched else ("cache" if len(cache) else "missing"),
-            cache.set_index("date") if len(cache) else None)
+            cache.set_index("entry_key") if len(cache) else None)
     return cache
 
 
 # ------------------------------------------------------------------ cycles
 def build_cycles(qqq: pd.Series, start: pd.Timestamp) -> list[dict]:
+    """Scheduled entries: the first trading day after each third Friday. The
+    actual chain date and expiration are resolved from the database rows."""
     cal = qqq.index
     exps = third_fridays(start, cal[-1])
     cycles = []
     for i in range(1, len(exps)):
         entry = first_trading_after(exps[i - 1], cal)
-        settle = last_trading_on_or_before(exps[i], cal)
-        if entry is None or settle is None or settle <= entry:
+        if entry is None or entry + pd.Timedelta(days=MAX_DTE) > cal[-1]:
             continue
-        dte = (exps[i] - entry).days
-        if not (MIN_DTE <= dte <= MAX_DTE + 3):
-            continue
-        cycles.append(dict(entry=entry, expiry=exps[i], settle=settle, dte=dte))
-    # last cycle must have settled
-    return [c for c in cycles if c["settle"] <= cal[-1] and c["expiry"] <= cal[-1]]
+        cycles.append(dict(entry=entry, target_expiry=exps[i]))
+    return cycles
+
+
+def resolve_cycle(c: dict, chains: pd.DataFrame, cal: pd.DatetimeIndex) -> tuple[pd.DataFrame, dict] | None:
+    """Pick the first database date on or after the scheduled entry and the
+    expiration closest to 30 days from it (the third Friday when listed)."""
+    ch = chains[(chains["entry_key"] == c["entry"]) & chains["strike"].notna()]
+    if ch.empty:
+        return None
+    d = ch["date"].min()
+    ch = ch[ch["date"] == d]
+    exps = sorted(ch["expiration"].dropna().unique())
+    if not exps:
+        return None
+    dtes = {e: (pd.Timestamp(e) - d).days for e in exps}
+    ok = [e for e in exps if MIN_DTE <= dtes[e] <= MAX_DTE]
+    if not ok:
+        return None
+    if pd.Timestamp(c["target_expiry"]) in [pd.Timestamp(e) for e in ok]:
+        e = pd.Timestamp(c["target_expiry"])
+    else:
+        e = pd.Timestamp(min(ok, key=lambda x: abs(dtes[x] - 30)))
+    settle = last_trading_on_or_before(e, cal)
+    if settle is None or settle <= d:
+        return None
+    return ch[ch["expiration"] == e], dict(entry=d, expiry=e, settle=settle, dte=(e - d).days)
 
 
 def select_put(chain: pd.DataFrame, spot: float) -> dict | None:
@@ -206,10 +234,18 @@ def sizes_at(f: pd.DataFrame, entry: pd.Timestamp) -> dict:
 def simulate(cycles: list[dict], chains: pd.DataFrame, qqq: pd.Series, f: pd.DataFrame,
              cash_daily: pd.Series) -> pd.DataFrame:
     rows = []
-    for c in cycles:
-        ch = chains[(chains["date"] == c["entry"]) & (chains["expiration"] == c["expiry"])]
+    for c0 in cycles:
+        res = resolve_cycle(c0, chains, qqq.index)
+        if res is None:
+            rows.append(dict(entry=c0["entry"], expiry=c0["target_expiry"], settle=pd.NaT, dte=np.nan,
+                             spot=np.nan, settle_px=np.nan, cash=0.0, chain_rows=0, skipped="no_chain_or_strike",
+                             **{v: np.nan for v in VARIANTS}))
+            continue
+        ch, c = res
+        if c["entry"] not in qqq.index:
+            c["entry"] = last_trading_on_or_before(c["entry"], qqq.index)
         spot = float(qqq.loc[c["entry"]])
-        sel = select_put(ch, spot) if len(ch) else None
+        sel = select_put(ch, spot)
         cash_cycle = float(cash_daily.loc[c["entry"]:c["settle"]].sum()) if len(cash_daily) else 0.0
         base = dict(entry=c["entry"], expiry=c["expiry"], settle=c["settle"], dte=c["dte"], spot=spot,
                     settle_px=float(qqq.loc[c["settle"]]), cash=cash_cycle, chain_rows=int(len(ch)))
@@ -315,19 +351,19 @@ def run(panel: pd.DataFrame, f_unused: pd.DataFrame, offline: bool = False) -> d
     f = spx_forecasts(panel)
     start = pd.Timestamp("2019-02-01")
     cycles = build_cycles(qqq, start)
-    entries = [(c["entry"], c["expiry"]) for c in cycles]
+    entries = [c["entry"] for c in cycles]
     chains = load_chains(entries, offline)
     if chains.empty or chains["strike"].notna().sum() == 0:
         diag = {}
         if not offline and entries:
-            diag = diagnostics(entries[len(entries) // 2][0])
+            diag = diagnostics(entries[len(entries) // 2])
             (C.REPORTS / "legb_diag.md").write_text("# Leg B data diagnostics\n\n```\n" + json.dumps(diag, indent=1, default=str)[:20000] + "\n```\n")
             # drop placeholder rows so the next run refetches with any corrected query
-            D.write_cache(CHAIN_CACHE, chains.iloc[0:0].set_index("date"))
+            D.write_cache(CHAIN_CACHE, chains.iloc[0:0].set_index("entry_key"))
         return {"note": f"No option-chain rows available for {SYMBOL} (DoltHub unreachable, symbol absent, or schema mismatch; see legb_diag.md)",
                 "n_cycles_total": len(cycles)}
-    have = set(zip(chains["date"], chains["expiration"]))
-    cycles = [c for c in cycles if (c["entry"], c["expiry"]) in have]
+    have = set(chains["entry_key"])
+    cycles = [c for c in cycles if c["entry"] in have]
     cash = D.cash_series(panel)
     sim = simulate(cycles, chains, qqq, f, cash)
     sim.to_csv(C.DATA_OUT / "legb_cycles.csv", index=False, float_format="%.6f")

@@ -221,7 +221,7 @@ def _synthetic_chain(entry, expiry, spot, iv=0.20, rng=None):
         put = k * norm.cdf(-d2) - spot * norm.cdf(-d1)
         delta = norm.cdf(d1) - 1
         mid = max(put, 0.01)
-        rows.append(dict(date=entry, expiration=expiry, strike=k, bid=mid * 0.98, ask=mid * 1.02, vol=iv, delta=delta))
+        rows.append(dict(entry_key=entry, date=entry, expiration=expiry, strike=k, bid=mid * 0.98, ask=mid * 1.02, vol=iv, delta=delta))
     return pd.DataFrame(rows)
 
 
@@ -234,7 +234,7 @@ def test_legb_third_fridays_and_cycles(panel):
     assert len(cycles) > 50
     fs = legb.spx_forecasts(panel)
     assert {"fc_har", "fc_ewma", "rv21", "sigma_lr", "vxn"} <= set(fs.columns)
-    assert all(c["entry"] < c["settle"] <= c["expiry"] for c in cycles)
+    assert all(c["entry"] < c["target_expiry"] for c in cycles)
 
 
 def test_legb_select_put_targets_30_delta():
@@ -249,7 +249,7 @@ def test_legb_simulate_and_evaluate(panel, fc):
     qqq = (panel["ndx"] / 40).rename("close")
     cycles = legb.build_cycles(qqq, pd.Timestamp("2015-01-01"))[:60]
     rng = np.random.default_rng(1)
-    chains = pd.concat([_synthetic_chain(c["entry"], c["expiry"], float(qqq.loc[c["entry"]]),
+    chains = pd.concat([_synthetic_chain(c["entry"], c["target_expiry"], float(qqq.loc[c["entry"]]),
                                          iv=float(fc["rv21"].loc[:c["entry"]].iloc[-1] * 1.2 + 0.02), rng=rng) for c in cycles])
     cash = pd.Series(0.0001, index=panel.index)
     sim = legb.simulate(cycles, chains, qqq, fc, cash)

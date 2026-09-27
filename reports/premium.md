@@ -25,7 +25,7 @@ Carr-Wu log(RV/IV²) on non-overlapping monthly windows; negative = premium to t
 - ndx_premium_negative_and_significant: **True**
 - sign_holds_in_subperiods: **True**
 - ndx_at_least_min_ratio_of_spx: **True**
-- ratio_ndx_to_spx: **0.7177991574746099**
+- ratio_ndx_to_spx: **0.7177991574746097**
 
 ## Verdict: **PASS**
 

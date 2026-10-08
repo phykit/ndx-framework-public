@@ -2,9 +2,9 @@
 
 Recomputed from committed closes each day; the daily `state/target.json` commits are the audit trail. No broker is connected: this is the rule's paper record at the registered accounting, not a trading record.
 
-Sessions: 7. Cumulative return: live rule 2.01%, buy-and-hold 2.01%.
+Sessions: 8. Cumulative return: live rule 1.80%, buy-and-hold 1.80%.
 
-Drawdown: current 0.0%, max 0.0%, registered cutoff at month 1: 20.0% (not breached).
+Drawdown: current 0.2%, max 0.2%, registered cutoff at month 1: 20.0% (not breached).
 CUSUM starts after 60 sessions; process bands after 40.
 
 | Date | Live rule | Buy-and-hold |
@@ -16,3 +16,4 @@ CUSUM starts after 60 sessions; process bands after 40.
 | 2026-10-02 | 1.00% | 1.00% |
 | 2026-10-05 | 0.87% | 0.87% |
 | 2026-10-06 | 0.48% | 0.48% |
+| 2026-10-07 | -0.21% | -0.21% |

@@ -1,16 +1,16 @@
-# Leg A target position: 2026-10-07
+# Leg A target position: 2026-10-08
 
 Live rule (registration 2): min(1, σ_LR / trailing 21-day RV). Forward record from 2026-09-28.
 
-NDX 31,160; VXN 21.0; trailing 21d RV 15.2%; EWMA forecast 17.8%; HAR forecast 17.1%; long-run vol 25.3%.
+NDX 30,726; VXN 22.0; trailing 21d RV 16.0%; EWMA forecast 18.0%; HAR forecast 18.1%; long-run vol 25.3%.
 
 State: **normal (full exposure)**  
 Live-rule weight: **1.000** (one month ago 1.000; registration-1 grid primary would be 1.000, sensitivity only)  
-At NAV £150,000: target 3.13 contracts, **hold 3 MNQ** (implied weight 0.959).
+At NAV £150,000: target 3.17 contracts, **hold 3 MNQ** (implied weight 0.945).
 
 Override multiplier in force: 1.0; reduce-only: False; no-trade: False.
 
-Leg B gate (not traded): CALM.
+Leg B gate (not traded): NOT CALM.
 
 This is a target, not an order. No broker is connected. The paper-trading stage starts only after the pre-registration is committed and the account decision is taken; see docs/PREREGISTRATION.md.
 

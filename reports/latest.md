@@ -1,12 +1,12 @@
-# Leg A target position: 2026-11-05
+# Leg A target position: 2026-11-06
 
 Live rule (registration 2): min(1, σ_LR / trailing 21-day RV). Forward record from 2026-09-28.
 
-NDX 26,630; VXN 38.3; trailing 21d RV 32.6%; EWMA forecast 35.3%; HAR forecast 32.5%; long-run vol 25.3%.
+NDX 26,990; VXN 34.0; trailing 21d RV 32.6%; EWMA forecast 34.5%; HAR forecast 29.2%; long-run vol 25.3%.
 
 State: **HIGH volatility (exposure reduced)**  
-Live-rule weight: **0.776** (one month ago 1.000; registration-1 grid primary would be 0.717, sensitivity only)  
-At NAV £150,000: target 2.84 contracts, **hold 3 MNQ** (implied weight 0.819).
+Live-rule weight: **0.777** (one month ago 1.000; registration-1 grid primary would be 0.733, sensitivity only)  
+At NAV £150,000: target 2.81 contracts, **hold 3 MNQ** (implied weight 0.830).
 
 Override multiplier in force: 1.0; reduce-only: False; no-trade: False.
 

@@ -1,18 +1,18 @@
 {
- "asof": "2026-11-19",
- "ndx": 26517.05078125,
- "vxn": 36.48,
- "rv21": 0.3558493142854825,
- "fc_ewma": 0.3186102848445768,
- "fc_har": 0.3023798258954855,
- "sigma_lr": 0.252943053853666,
+ "asof": "2026-11-20",
+ "ndx": 25028.982421875,
+ "vxn": 45.25,
+ "rv21": 0.395330990305445,
+ "fc_ewma": 0.3914642205804279,
+ "fc_har": 0.3796622729193146,
+ "sigma_lr": 0.25317950414014967,
  "state_high": true,
- "weight": 0.7108150660949166,
- "weight_grid_primary": 0.7938948172280618,
+ "weight": 0.6404241264883771,
+ "weight_grid_primary": 0.6467500497612729,
  "nav_gbp": 150000.0,
- "contracts": 3,
- "target_contracts": 2.613581333609657,
- "implied_weight": 0.8159092548076923,
+ "contracts": 2,
+ "target_contracts": 2.494761923602769,
+ "implied_weight": 0.5134150240384615,
  "gate_calm": false,
  "weight_1m_ago": 1.0,
  "override": {
@@ -21,5 +21,5 @@
   "no_trade": false
  },
  "data_gate_problems": [],
- "effective_target_contracts": 3
+ "effective_target_contracts": 2
 }

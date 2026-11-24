@@ -1,6 +1,6 @@
 # Leg B backtest: sized short monthly SPY put (registered in PREREGISTRATION_LEGB.md; SPY proxy per the 28 Sep 2026 amendment)
 
-Cycles 2019-02-22 to 2026-10-16: 92 scheduled; 10 with no chain data in the database (excluded from the sample); 82 with data, of which 12 skipped by the quote gate, strike tolerance or expiry window (14.6%; 23.9% if data gaps are counted). Skip reasons: {'': 70, 'no_strike_within_delta_tol': 12, 'no_chain_data': 10}. Cash-secured accounting; sold at the bid; 0.65 dollars per side; settled at intrinsic.
+Cycles 2019-02-22 to 2026-11-13: 93 scheduled; 10 with no chain data in the database (excluded from the sample); 83 with data, of which 12 skipped by the quote gate, strike tolerance or expiry window (14.5%; 23.7% if data gaps are counted). Skip reasons: {'': 71, 'no_strike_within_delta_tol': 12, 'no_chain_data': 10}. Cash-secured accounting; sold at the bid; 0.65 dollars per side; settled at intrinsic.
 
 ## Registered criteria (primary `B-har` vs `B-const`)
 
@@ -14,19 +14,19 @@ Cycles 2019-02-22 to 2026-10-16: 92 scheduled; 10 with no chain data in the data
 
 | Variant | Cycles | Mean cycle | Ann return | Ann vol | Sharpe | MaxDD | Worst cycle | ES5 | Share negative |
 |---|---|---|---|---|---|---|---|---|---|
-| B-const | 70 | 0.65% | 7.1% | 12.1% | 0.43 | 26.7% | -26.7% | 8.8% | 0.10 |
-| **B-har** | 70 | 0.58% | 6.3% | 11.8% | 0.37 | 26.1% | -26.1% | 8.7% | 0.10 |
-| B-vxn | 70 | 0.59% | 6.8% | 9.1% | 0.49 | 19.9% | -19.9% | 6.9% | 0.10 |
-| B-rv | 70 | 0.53% | 5.6% | 11.9% | 0.31 | 26.7% | -26.7% | 8.8% | 0.10 |
-| B-switch | 70 | 0.45% | 5.6% | 1.6% | 2.27 | 0.1% | -0.1% | 0.0% | 0.01 |
+| B-const | 71 | 0.65% | 7.2% | 12.0% | 0.43 | 26.7% | -26.7% | 8.8% | 0.10 |
+| **B-har** | 71 | 0.59% | 6.4% | 11.7% | 0.38 | 26.1% | -26.1% | 8.7% | 0.10 |
+| B-vxn | 71 | 0.60% | 6.9% | 9.1% | 0.50 | 19.9% | -19.9% | 6.9% | 0.10 |
+| B-rv | 71 | 0.54% | 5.7% | 11.9% | 0.32 | 26.7% | -26.7% | 8.8% | 0.10 |
+| B-switch | 71 | 0.45% | 5.6% | 1.5% | 2.25 | 0.1% | -0.1% | 0.0% | 0.01 |
 
 ## Primary minus unconditioned (block bootstrap, mean block 3 cycles)
 
-- MaxDD: -0.6% [-0.7%, 2.0%], p(improves) 0.454
-- Mean cycle return: -0.07% [-0.17%, -0.01%]
-- Worst cycle: 0.6% [0.0%, 0.6%], p(less severe) 0.369
+- MaxDD: -0.6% [-0.8%, 2.1%], p(improves) 0.428
+- Mean cycle return: -0.07% [-0.16%, -0.01%]
+- Worst cycle: 0.6% [0.0%, 0.6%], p(less severe) 0.350
 
-Multiple testing: 5 variants on 70 cycles; expected max Sharpe from noise 1.00; primary PSR 0.812, DSR 0.065.
+Multiple testing: 5 variants on 71 cycles; expected max Sharpe from noise 0.99; primary PSR 0.819, DSR 0.072.
 
 ## February to April 2020 cycles
 

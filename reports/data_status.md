@@ -2,19 +2,19 @@
 
 | Series | Source this run | Rows | Last date |
 |---|---|---|---|
-| bxn | cboe | 4319 | 2026-11-23 |
-| bxnt | cboe | 8020 | 2026-11-23 |
-| legb_chains_spy_v3 | dolthub | 1898 | 2026-10-19 |
-| ndx | fred-api | 10303 | 2026-11-19 |
-| ndx_ohlc | yahoo | 9292 | 2026-11-23 |
-| put | cboe | 5012 | 2026-11-23 |
-| spx | yahoo | 9292 | 2026-11-23 |
-| spy | yahoo | 8513 | 2026-11-23 |
-| tbill | fred-api | 18213 | 2026-11-20 |
-| vix | fred-api | 9322 | 2026-11-20 |
-| vix3m | fred-api | 4772 | 2026-11-20 |
-| vix3m_cboe | cboe | 4322 | 2026-11-23 |
-| vix_cboe | cboe | 9322 | 2026-11-23 |
-| volq | nasdaq-api | 1798 | 2026-11-23 |
-| vxn | fred-api | 6490 | 2026-11-20 |
-| vxn_cboe | cboe | 4328 | 2026-11-23 |
+| bxn | cboe | 4320 | 2026-11-24 |
+| bxnt | cboe | 8021 | 2026-11-24 |
+| legb_chains_spy_v3 | cache | 1898 | 2026-10-19 |
+| ndx | fred-api | 10306 | 2026-11-24 |
+| ndx_ohlc | yahoo | 9293 | 2026-11-24 |
+| put | cboe | 5013 | 2026-11-24 |
+| spx | yahoo | 9293 | 2026-11-24 |
+| spy | yahoo | 8514 | 2026-11-24 |
+| tbill | fred-api | 18214 | 2026-11-23 |
+| vix | fred-api | 9323 | 2026-11-23 |
+| vix3m | fred-api | 4773 | 2026-11-23 |
+| vix3m_cboe | cboe | 4323 | 2026-11-24 |
+| vix_cboe | cboe | 9323 | 2026-11-24 |
+| volq | nasdaq-api | 1799 | 2026-11-24 |
+| vxn | fred-api | 6491 | 2026-11-23 |
+| vxn_cboe | cboe | 4329 | 2026-11-24 |

@@ -5,7 +5,7 @@ Carr-Wu log(RV/IV²) on non-overlapping monthly windows; negative = premium to t
 | Series | Period | n | Mean | 95% CI | p(mean<0) | Share negative | Worst month | Best month |
 |---|---|---|---|---|---|---|---|---|
 | NDX log(RV/IV2) | full | 203 | -0.442 | [-0.544, -0.347] | 0.000 | 0.78 | 1.90 | -2.60 |
-| NDX short-VS P&L (vol pts) | full | 203 | 1.553 | [-0.095, 2.869] | 0.971 | 0.22 | 14.73 | -100.13 |
+| NDX short-VS P&L (vol pts) | full | 203 | 1.553 | [-0.095, 2.868] | 0.971 | 0.22 | 14.73 | -100.13 |
 | SPX log(RV/IV2) | full | 203 | -0.620 | [-0.725, -0.520] | 0.000 | 0.83 | 2.06 | -2.35 |
 | SPX short-VS P&L (vol pts) | full | 203 | 2.216 | [0.511, 3.508] | 0.994 | 0.17 | 15.11 | -113.83 |
 | NDX minus SPX log premium | full | 203 | 0.178 | [0.140, 0.217] | 1.000 | n/a | n/a | n/a |
@@ -14,27 +14,27 @@ Carr-Wu log(RV/IV²) on non-overlapping monthly windows; negative = premium to t
 | SPX log(RV/IV2) | sub1 | 120 | -0.664 | [-0.798, -0.533] | 0.000 | 0.85 | 1.64 | -2.35 |
 | SPX short-VS P&L (vol pts) | sub1 | 120 | 2.538 | [1.376, 3.669] | 1.000 | 0.15 | 13.08 | -37.73 |
 | NDX minus SPX log premium | sub1 | 120 | 0.144 | [0.102, 0.186] | 1.000 | n/a | n/a | n/a |
-| NDX log(RV/IV2) | sub2 | 83 | -0.328 | [-0.497, -0.160] | 0.000 | 0.77 | 1.90 | -1.94 |
-| NDX short-VS P&L (vol pts) | sub2 | 83 | 0.640 | [-3.166, 3.358] | 0.686 | 0.23 | 14.60 | -100.13 |
+| NDX log(RV/IV2) | sub2 | 83 | -0.328 | [-0.497, -0.159] | 0.000 | 0.77 | 1.90 | -1.94 |
+| NDX short-VS P&L (vol pts) | sub2 | 83 | 0.639 | [-3.167, 3.358] | 0.685 | 0.23 | 14.60 | -100.13 |
 | SPX log(RV/IV2) | sub2 | 83 | -0.557 | [-0.745, -0.363] | 0.000 | 0.81 | 2.06 | -1.89 |
 | SPX short-VS P&L (vol pts) | sub2 | 83 | 1.749 | [-2.311, 4.349] | 0.848 | 0.19 | 15.11 | -113.83 |
-| NDX minus SPX log premium | sub2 | 83 | 0.228 | [0.164, 0.292] | 1.000 | n/a | n/a | n/a |
+| NDX minus SPX log premium | sub2 | 83 | 0.228 | [0.165, 0.292] | 1.000 | n/a | n/a | n/a |
 
 ## Registered criteria
 
 - ndx_premium_negative_and_significant: **True**
 - sign_holds_in_subperiods: **True**
 - ndx_at_least_min_ratio_of_spx: **True**
-- ratio_ndx_to_spx: **0.7124488689795075**
+- ratio_ndx_to_spx: **0.7124341057980947**
 
 ## Verdict: **PASS**
 
 ## Robustness (reported, not criteria; 2010 onward)
 
-- NDX, daily overlapping windows (block 21): mean -0.402 [-0.478, -0.325], p(mean<0) 0.000, n 4235
+- NDX, daily overlapping windows (block 21): mean -0.402 [-0.479, -0.325], p(mean<0) 0.000, n 4236
 - NDX, 30-calendar-day windows (index definition): mean -0.448 [-0.551, -0.352], p(mean<0) 0.000, n 203
 - NDX, excluding Feb to Apr 2020: mean -0.461 [-0.555, -0.361], p(mean<0) 0.000, n 200
-- SPX, daily overlapping windows (block 21): mean -0.589 [-0.670, -0.503], p(mean<0) 0.000, n 4235
+- SPX, daily overlapping windows (block 21): mean -0.588 [-0.672, -0.504], p(mean<0) 0.000, n 4236
 - VOLQ cross-check 2019-10-01 to 2023-09-01 (47 months; feed frozen after Sep 2023, stale values removed): log premium on VOLQ -0.136 [-0.340, 0.084] vs VXN -0.373 on the same windows; correlation 0.99
 
 | VXN tercile at start | Mean VXN | Mean log premium | n | Share negative |
@@ -67,6 +67,6 @@ Carr-Wu log(RV/IV²) on non-overlapping monthly windows; negative = premium to t
 
 | Index | Switched Sharpe | Unconditioned Sharpe | Switched MaxDD | Unconditioned MaxDD | ΔMaxDD [95% CI] | p(improves) | Share on |
 |---|---|---|---|---|---|---|---|
-| PUT | 0.39 | 0.58 | 13.1% | 28.9% | -15.8% [-34.1%, 1.0%] | 0.044 | 0.56 |
-| BXNT | 0.43 | 0.52 | 17.5% | 25.3% | -7.8% [-29.7%, 1.3%] | 0.042 | 0.56 |
-| BXN | 0.36 | 0.47 | 18.0% | 25.0% | -7.0% [-29.6%, 2.2%] | 0.048 | 0.56 |
+| PUT | 0.39 | 0.58 | 13.1% | 28.9% | -15.8% [-33.9%, 1.2%] | 0.034 | 0.56 |
+| BXNT | 0.43 | 0.52 | 17.5% | 25.3% | -7.8% [-29.3%, 1.2%] | 0.036 | 0.56 |
+| BXN | 0.36 | 0.47 | 18.0% | 25.0% | -7.0% [-29.3%, 2.6%] | 0.054 | 0.56 |

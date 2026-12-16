@@ -2,11 +2,11 @@
 
 Live rule (registration 2): min(1, σ_LR / trailing 21-day RV). Forward record from 2026-09-28.
 
-NDX 26,064; VXN 31.7; trailing 21d RV 39.9%; EWMA forecast 34.6%; HAR forecast 26.9%; long-run vol 25.4%.
+NDX 25,728; VXN 32.0; trailing 21d RV 39.9%; EWMA forecast 34.8%; HAR forecast 27.2%; long-run vol 25.4%.
 
 State: **HIGH volatility (exposure reduced)**  
-Live-rule weight: **0.636** (one month ago 0.725; registration-1 grid primary would be 0.732, sensitivity only)  
-At NAV £150,000: target 2.38 contracts, **hold 2 MNQ** (implied weight 0.535).
+Live-rule weight: **0.635** (one month ago 0.725; registration-1 grid primary would be 0.729, sensitivity only)  
+At NAV £150,000: target 2.41 contracts, **hold 2 MNQ** (implied weight 0.528).
 
 Override multiplier in force: 1.0; reduce-only: False; no-trade: False.
 

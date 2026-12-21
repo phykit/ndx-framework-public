@@ -1,16 +1,18 @@
 name: daily-run
 
 on:
-  schedule:
-    - cron: "30 22 * * 1-5"   # 22:30 UTC, after the US cash close
+  # Schedule and push triggers are off until this copy becomes the live repository
+  # (add the FRED_API_KEY secret first). Restore:
+  # schedule:
+  #   - cron: "30 22 * * 1-5"   # 22:30 UTC, after the US cash close
   workflow_dispatch:
     inputs:
       nav_gbp:
         description: "Account NAV in GBP for contract rounding"
         default: "150000"
-  push:
-    branches: [main]
-    paths: ["ndx/**", "requirements.txt", ".github/workflows/daily.yml", "state/override.json"]
+  # push:
+  #   branches: [main]
+  #   paths: ["ndx/**", "requirements.txt", ".github/workflows/daily.yml", "state/override.json"]
 
 permissions:
   contents: write

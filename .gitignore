@@ -3,3 +3,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 .scratch/
+
+# Vendor data and derived per-day series stay in the Actions cache, not in git (see docs/PROVENANCE.md)
+data/raw/
+data/*.csv

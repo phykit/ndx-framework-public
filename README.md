@@ -1,5 +1,7 @@
 # ndx-framework
 
+> Public copy of a private research repository, with vendor data and personal passages removed from history. See [`docs/PROVENANCE.md`](docs/PROVENANCE.md) for what changed and the map from cited commit hashes to this copy.
+
 A pre-registered, free-data research pipeline for holding Nasdaq-100 exposure with less drawdown: a 21-day volatility forecaster, an unlevered exposure rule for Micro E-mini Nasdaq-100 futures (leg A), the inference stack needed to judge it honestly, and the variance-premium test that decides whether an option-selling leg (leg B) is ever built.
 
 It began as a three-model "fragility" framework (equity risk premium spread; LLM news-implied fair value; market conditions composite). Two prior-art reviews, `docs/PRIOR_ART.md` and `docs/PROFITABLE_MODEL_BUILDING.md`, showed that the prediction ambitions were unsupported and the volatility forecast was the asset, so the project was restructured before its first real-data run. `docs/DECISIONS.md` records that.
@@ -8,7 +10,7 @@ It began as a three-model "fragility" framework (equity risk premium spread; LLM
 
 ## What runs daily (GitHub Actions, 22:30 UTC on weekdays)
 
-1. Fetch NDX, VXN, VIX, S&P 500, T-bill and the Cboe PUT/BXNT/BXN series into a committed cache (merged, never truncated).
+1. Fetch NDX, VXN, VIX, S&P 500, T-bill and the Cboe PUT/BXNT/BXN series into a cache kept in GitHub Actions (merged, never truncated). Vendor data is not committed to this repository; see [`docs/PROVENANCE.md`](docs/PROVENANCE.md).
 2. Data gate: stale or spiked data stops the run without a position change.
 3. Forecasts: trailing 21-day RV; EWMA blend (primary); log-HAR + VXN² (alternate); long-run vol.
 4. Leg A weight for all 16 registered variants and the two benchmarks; contract rounding at the configured NAV; `state/target.json` and `reports/latest.md`.

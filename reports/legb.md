@@ -1,47 +1,39 @@
 # Leg B backtest: sized short monthly SPY put (registered in PREREGISTRATION_LEGB.md; SPY proxy per the 28 Sep 2026 amendment)
 
-Cycles 2019-02-22 to 2026-11-13: 93 scheduled; 10 with no chain data in the database (excluded from the sample); 83 with data, of which 12 skipped by the quote gate, strike tolerance or expiry window (14.5%; 23.7% if data gaps are counted). Skip reasons: {'': 71, 'no_strike_within_delta_tol': 12, 'no_chain_data': 10}. Cash-secured accounting; sold at the bid; 0.65 dollars per side; settled at intrinsic.
+Cycles None to None: 60 scheduled; 0 with no chain data in the database (excluded from the sample); 60 with data, of which 0 skipped by the quote gate, strike tolerance or expiry window (0.0%; 0.0% if data gaps are counted). Skip reasons: {'': 60}. Cash-secured accounting; sold at the bid; 0.65 dollars per side; settled at intrinsic.
 
 ## Registered criteria (primary `B-har` vs `B-const`)
 
 - precondition_const_mean_positive: **True**
 - maxdd_lower: **True**
 - worst_cycle_less_severe: **True**
-- return_within_1pp: **True**
+- return_within_1pp: **False**
 - skip_share_below_20pct: **True**
 
-## Verdict: **PASS**
+## Verdict: **FAIL**
 
 | Variant | Cycles | Mean cycle | Ann return | Ann vol | Sharpe | MaxDD | Worst cycle | ES5 | Share negative |
 |---|---|---|---|---|---|---|---|---|---|
-| B-const | 71 | 0.65% | 7.2% | 12.0% | 0.43 | 26.7% | -26.7% | 8.8% | 0.10 |
-| **B-har** | 71 | 0.59% | 6.4% | 11.7% | 0.38 | 26.1% | -26.1% | 8.7% | 0.10 |
-| B-vxn | 71 | 0.60% | 6.9% | 9.1% | 0.50 | 19.9% | -19.9% | 6.9% | 0.10 |
-| B-rv | 71 | 0.54% | 5.7% | 11.9% | 0.32 | 26.7% | -26.7% | 8.8% | 0.10 |
-| B-switch | 71 | 0.45% | 5.6% | 1.5% | 2.25 | 0.1% | -0.1% | 0.0% | 0.01 |
+| B-const | 60 | 1.09% | 13.4% | 9.0% | 1.16 | 21.1% | -12.8% | 8.5% | 0.13 |
+| **B-har** | 60 | 0.99% | 12.2% | 7.3% | 1.26 | 17.3% | -10.2% | 6.9% | 0.13 |
+| B-vxn | 60 | 0.94% | 11.6% | 6.1% | 1.42 | 13.7% | -8.1% | 5.4% | 0.13 |
+| B-rv | 60 | 0.93% | 11.4% | 7.6% | 1.13 | 18.8% | -10.7% | 7.3% | 0.13 |
+| B-switch | 60 | 0.55% | 6.7% | 2.7% | 1.49 | 2.7% | -2.5% | 1.3% | 0.07 |
 
 ## Primary minus unconditioned (block bootstrap, mean block 3 cycles)
 
-- MaxDD: -0.6% [-0.8%, 2.1%], p(improves) 0.428
-- Mean cycle return: -0.07% [-0.16%, -0.01%]
-- Worst cycle: 0.6% [0.0%, 0.6%], p(less severe) 0.350
+- MaxDD: -3.8% [-6.4%, 0.0%], p(improves) 0.109
+- Mean cycle return: -0.10% [-0.29%, 0.08%]
+- Worst cycle: 2.6% [0.0%, 2.6%], p(less severe) 0.130
 
-Multiple testing: 5 variants on 71 cycles; expected max Sharpe from noise 0.99; primary PSR 0.819, DSR 0.072.
-
-## February to April 2020 cycles
-
-| Entry | Expiry | Spot | Strike | Settle | Premium yield | B-const | B-har | size B-har |
-|---|---|---|---|---|---|---|---|---|
-| 2020-01-22 | 2020-02-19 | 331.3 | 325 | 338.3 | 0.64% | 0.8% | 0.8% | 1.00 |
-| 2020-02-24 | 2020-03-23 | 322.4 | 310 | 222.9 | 1.35% | -26.7% | -26.1% | 0.98 |
-| 2020-03-23 | 2020-04-20 | 222.9 | 207 | 281.6 | 3.86% | 3.9% | 1.6% | 0.41 |
+Multiple testing: 5 variants on 60 cycles; expected max Sharpe from noise 0.19; primary PSR 0.996, DSR 0.989.
 
 ## Worst three cycles (unconditioned)
 
 | Entry | Expiry | Spot | Strike | Settle | Premium yield | B-const | B-har | size B-har |
 |---|---|---|---|---|---|---|---|---|
-| 2020-02-24 | 2020-03-23 | 322.4 | 310 | 222.9 | 1.35% | -26.7% | -26.1% | 0.98 |
-| 2022-04-18 | 2022-05-16 | 438.0 | 430 | 400.1 | 1.43% | -5.5% | -5.5% | 1.00 |
-| 2025-02-24 | 2025-03-21 | 597.2 | 585 | 564.0 | 0.95% | -2.3% | -2.3% | 1.00 |
+| 2019-09-23 | 2019-10-18 | 351.6 | 335 | 284.0 | 2.20% | -12.8% | -10.2% | 0.80 |
+| 2019-11-18 | 2019-12-20 | 285.3 | 273 | 244.6 | 2.01% | -8.1% | -6.6% | 0.82 |
+| 2019-08-19 | 2019-09-20 | 395.9 | 377 | 350.6 | 2.22% | -4.5% | -3.7% | 0.82 |
 
 Limitations: SPY chains with S&P volatility inputs test the sizing mechanism, not the Nasdaq premium; settlement at intrinsic assumes no early assignment; cycle-level resolution (no intra-month marks); the sample is short and the criteria are point estimates with bootstrap CIs.

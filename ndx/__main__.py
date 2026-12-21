@@ -22,7 +22,7 @@ import sys
 
 import pandas as pd
 
-from . import backtest, config as C, data, lega, legb, monitor, premium, report, volforecast
+from . import backtest, config as C, data, lega, legb, monitor, premium, report, shadow, volforecast
 
 log = logging.getLogger("ndx")
 STATE = C.ROOT / "state"
@@ -115,6 +115,11 @@ def run(offline: bool, nav: float, do_backtest: bool = True) -> int:
     if panel.index[-1] >= pd.Timestamp(C.LIVE_START):
         live = live_record(panel, weights)
         report.write_live(live)
+    try:
+        shadow.write_report(shadow.record(panel, weights, f))
+    except Exception as e:  # noqa: BLE001  (the shadow track must never stop the live rule)
+        log.warning("shadow track failed: %s", e)
+        shadow.write_report({"error": str(e)})
     st["override"] = override
     st["data_gate_problems"] = problems
     st["effective_target_contracts"] = 0 if override.get("no_trade") else round(st["contracts"] * float(override.get("multiplier", 1.0)))

@@ -16,6 +16,7 @@ It began as a three-model "fragility" framework (equity risk premium spread; LLM
 6. The Nasdaq-100 variance-premium test and the switch test on the Cboe option-writing indices.
 7. Leg B backtest on QQQ end-of-day put chains (DoltHub, cached one entry date per cycle) against its registered criteria; `reports/legb.md`.
 8. The forward record of the live rule from 28 September 2026: `reports/live.md`.
+9. The forward record of the registration 3 shadow rule (fixed-depth cut) from 4 January 2027: `reports/shadow.md`. It is tracked only, never sized.
 
 Outputs: `reports/latest.md`, `reports/backtest.md`, `reports/premium.md`, `reports/forecast_quality.md`, `reports/lega.png`, `reports/equity.png`, `reports/dashboard.json`, `docs/TRIAL_LOG.csv`.
 
@@ -32,6 +33,7 @@ ndx/backtest.py     accounting, metrics, bootstrap comparisons, multiple-testing
 ndx/stats.py        block bootstrap, PSR/MinTRL/DSR, effective trials, CSCV, CUSUM, drawdown cutoff
 ndx/premium.py      Carr-Wu premium test and the switch test
 ndx/legb.py         leg B: chain loader, cycle builder, put-write simulator with sizing variants, evaluation
+ndx/shadow.py       registration 3: the fixed-depth shadow track, its benchmarks and review verdict
 ndx/monitor.py      live monitoring (CUSUM, drawdown cutoff, process bands)
 ndx/report.py       markdown, JSON and charts
 state/override.json multiplier / reduce-only / no-trade, read before sizing
@@ -43,7 +45,7 @@ state/override.json multiplier / reduce-only / no-trade, read before sizing
 
 ```bash
 pip install -r requirements.txt
-pytest -q                          # 19 tests on synthetic data, ~2 minutes
+pytest -q                          # 36 tests on synthetic data, ~2 minutes
 python -m ndx run --nav 150000     # fetch, forecast, backtest, premium test, reports
 python -m ndx run --offline        # cached data only
 python -m ndx premium              # the premium test alone

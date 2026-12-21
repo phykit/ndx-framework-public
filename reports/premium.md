@@ -31,10 +31,10 @@ Carr-Wu log(RV/IV²) on non-overlapping monthly windows; negative = premium to t
 
 ## Robustness (reported, not criteria; 2010 onward)
 
-- NDX, daily overlapping windows (block 21): mean -0.400 [-0.479, -0.324], p(mean<0) 0.000, n 4244
+- NDX, daily overlapping windows (block 21): mean -0.399 [-0.480, -0.321], p(mean<0) 0.000, n 4248
 - NDX, 30-calendar-day windows (index definition): mean -0.448 [-0.551, -0.352], p(mean<0) 0.000, n 203
 - NDX, excluding Feb to Apr 2020: mean -0.461 [-0.555, -0.361], p(mean<0) 0.000, n 200
-- SPX, daily overlapping windows (block 21): mean -0.586 [-0.670, -0.503], p(mean<0) 0.000, n 4244
+- SPX, daily overlapping windows (block 21): mean -0.585 [-0.667, -0.499], p(mean<0) 0.000, n 4248
 - VOLQ cross-check 2019-10-01 to 2023-09-01 (47 months; feed frozen after Sep 2023, stale values removed): log premium on VOLQ -0.136 [-0.340, 0.084] vs VXN -0.373 on the same windows; correlation 0.99
 
 | VXN tercile at start | Mean VXN | Mean log premium | n | Share negative |
@@ -67,6 +67,6 @@ Carr-Wu log(RV/IV²) on non-overlapping monthly windows; negative = premium to t
 
 | Index | Switched Sharpe | Unconditioned Sharpe | Switched MaxDD | Unconditioned MaxDD | ΔMaxDD [95% CI] | p(improves) | Share on |
 |---|---|---|---|---|---|---|---|
-| PUT | 0.39 | 0.56 | 13.1% | 28.9% | -15.8% [-34.6%, 0.6%] | 0.036 | 0.56 |
-| BXNT | 0.43 | 0.52 | 17.5% | 25.3% | -7.8% [-31.4%, 1.0%] | 0.036 | 0.56 |
-| BXN | 0.36 | 0.47 | 18.0% | 25.0% | -7.0% [-30.6%, 1.4%] | 0.046 | 0.56 |
+| PUT | 0.39 | 0.58 | 13.1% | 28.9% | -15.8% [-35.1%, 1.9%] | 0.040 | 0.56 |
+| BXNT | 0.43 | 0.53 | 17.5% | 25.3% | -7.8% [-29.8%, 1.5%] | 0.042 | 0.56 |
+| BXN | 0.36 | 0.48 | 18.0% | 25.0% | -7.0% [-29.5%, 1.5%] | 0.058 | 0.56 |

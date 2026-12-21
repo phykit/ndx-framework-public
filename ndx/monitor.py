@@ -36,16 +36,31 @@ def cusum_report(r_strategy: pd.Series, r_bench: pd.Series, sd_annual: float | N
     return out
 
 
+def months_live(start: pd.Timestamp, t: pd.Timestamp) -> int:
+    return max(1, int(round((t - start).days / 30.4)))
+
+
+def first_breach(dd: pd.Series, start: pd.Timestamp) -> pd.Timestamp | None:
+    """First session whose drawdown exceeded the cutoff in force on that session.
+    The cutoff grows with time; later growth does not undo a breach."""
+    for t, x in dd.items():
+        if x > S.drawdown_cutoff(months_live(start, t), C.MONITOR["dd_cutoff_k"]):
+            return t
+    return None
+
+
 def drawdown_check(r_daily: pd.Series, live_start: pd.Timestamp) -> dict:
     r = r_daily.loc[live_start:].dropna()
     if r.empty:
         return {}
     x = (1 + r).cumprod()
     dd = 1 - x / x.cummax()
-    months = max(1, int(round((r.index[-1] - live_start).days / 30.4)))
+    months = months_live(live_start, r.index[-1])
     cutoff = S.drawdown_cutoff(months, C.MONITOR["dd_cutoff_k"])
+    breach = first_breach(dd, live_start)
     return dict(months_live=months, current_dd=float(dd.iloc[-1]), max_dd=float(dd.max()),
-                cutoff=float(cutoff), breached=bool(dd.max() > cutoff))
+                cutoff=float(cutoff), breached=breach is not None,
+                breach_date=breach.date().isoformat() if breach is not None else None)
 
 
 def process_bands(r_daily: pd.Series, target_vol: float, realised_cost_bp: float | None = None) -> dict:

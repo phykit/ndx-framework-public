@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from . import backtest, config as C, stats as S
+from . import backtest, config as C, monitor, stats as S
 
 MATCHED = "exposure-matched-scaler"
 SHADOW_TARGET_MULT = C.TARGET_MULT_SHRUNK     # the rule's own target: 0.8 * sigma_LR
@@ -22,13 +22,7 @@ def drawdown_path(r: pd.Series) -> pd.Series:
 
 
 def first_breach(r: pd.Series, start: pd.Timestamp) -> pd.Timestamp | None:
-    """First session whose drawdown exceeded the cutoff in force on that session.
-    Later growth of the cutoff does not undo a breach."""
-    for t, dd in drawdown_path(r).items():
-        months = max(1, int(round((t - start).days / 30.4)))
-        if dd > S.drawdown_cutoff(months, C.MONITOR["dd_cutoff_k"]):
-            return t
-    return None
+    return monitor.first_breach(drawdown_path(r), start)
 
 
 def risk(r: pd.Series) -> dict:
@@ -87,7 +81,7 @@ def record(panel: pd.DataFrame, weights: pd.DataFrame, f: pd.DataFrame) -> dict:
     r = rets[cfg["rule"]]
     out.update(days=len(rets), c=c, held_mean=held.mean().to_dict(), status="RUNNING", record=rets,
                current_dd=float(drawdown_path(r).iloc[-1]), **assess(rets, held))
-    months = max(1, int(round((rets.index[-1] - start).days / 30.4)))
+    months = monitor.months_live(start, rets.index[-1])
     out["cutoff"] = S.drawdown_cutoff(months, C.MONITOR["dd_cutoff_k"])
     turn = weights[cfg["rule"]].diff().abs().reindex(rets.index).sum()
     out["turnover_per_year"] = float(turn / len(rets) * C.TRADING_DAYS)

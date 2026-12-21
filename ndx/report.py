@@ -81,7 +81,7 @@ def write_live(live: dict) -> None:
         if dd:
             L.append(f"Drawdown: current {_f(dd['current_dd'], 1, True)}, max {_f(dd['max_dd'], 1, True)}, "
                      f"registered cutoff at month {dd['months_live']}: {_f(dd['cutoff'], 1, True)} "
-                     f"({'**BREACHED**' if dd['breached'] else 'not breached'}).")
+                     f"({'**BREACHED** on ' + dd['breach_date'] if dd['breached'] else 'not breached'}).")
         pr = live.get("process", {})
         if pr:
             L.append(f"Realised vol {_f(pr['realised_vol'], 1, True)} vs long-run {_f(pr['target_vol'], 1, True)} "

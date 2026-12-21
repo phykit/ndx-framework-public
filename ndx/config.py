@@ -72,6 +72,19 @@ LIVE_RULE = "bench-plain-scaler"
 LIVE_START = "2026-09-28"      # first session of the forward record
 LIVE_BENCHMARK = "bench-buy-hold"
 
+# Registration 3: a forward SHADOW rule, tracked in reports/shadow.md only. It is
+# never sized and never reaches state/target.json. It is one variant of the
+# registration 1 grid, unchanged; everything before `start` is in-sample.
+SHADOW = dict(
+    rule="ewma-band-fixed-shrunk",   # 0.5 when EWMA > 0.8 * sigma_LR, else 1
+    benchmark="bench-plain-scaler",
+    start="2027-01-04",              # must be a session after the registration is merged
+    review_years=(2027, 2028, 2029), # reviewed at the last session of each, if needed
+    min_benchmark_dd=0.10,           # informative window: plain scaler's max drawdown
+    min_reduced_sessions=60,         # informative window: shadow sessions below full exposure
+    turnover_flag=4.86,              # highest in the registration 1 grid, per year
+)
+
 # Registration 1: the (failed) primary and the sensitivity grid (16 variants).
 GRID = dict(
     forecaster=("ewma", "har"),

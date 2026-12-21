@@ -153,3 +153,53 @@ Leg A fails if any of criteria 1 to 3 in section 6 fails on the full sample, or 
 **Deeper-cut variants.** `ewma-band-fixed-shrunk` and the other fixed-depth variants reach lower drawdowns (19.5% to 28%) at lower return. They are not the live rule. A later change to a deeper cut would be a choice of risk appetite, registered as such, not a backtest result.
 
 **Everything else** (data, accounting, incubation, sizing, operational defaults, premium test, trial log, change policy) is unchanged from registration 1.
+
+---
+
+# Registration 3 (drafted 21 December 2026): fixed-depth cut as a forward shadow rule
+
+**Status.** This registration takes effect when it is merged to `main`. Until then it is a draft and any part of it may change. It adds a shadow track. It does not change registration 2: the live rule, its forward record, its monitoring, `state/target.json` and the contract target are as before. The shadow rule is never sized, never written to `state/target.json` and never sent to a broker.
+
+**Shadow rule.** `ewma-band-fixed-shrunk` from the registration 1 grid, with its parameters unchanged:
+
+exposure_t = 0.5 if EWMA_t > 0.8 × σ_LR,t, otherwise 1.
+
+EWMA_t is the section 3 forecaster, the square root of max(EWMA(λ=0.93), EWMA(λ=0.97)) of squared daily log returns, annualised. σ_LR,t is the expanding-window realised volatility with a ten-year minimum. Accounting and costs are those of section 4. There is no other variant, no fallback variant and no fitted parameter.
+
+**How it was chosen, and what that costs.** It was picked after its history had been seen, as the grid variant with the lowest maximum drawdown. On the run of record of 27 September 2026 it had a maximum drawdown of 19.5% at 14.7% a year and a Sharpe of 0.88; the daily run of 21 December 2026 gives 19.5%, 13.9% and 0.83. It is one of 16 variants, run under two grid versions, all in `TRIAL_LOG.csv`. The CSCV probability of backtest overfitting across the grid was 0.44 on the run of record, so choosing the best variant from this grid is close to a coin toss. **All history to the start date below is in-sample for this registration**, including the sessions since 28 September 2026, because the daily backtest has been publishing this variant's results throughout. No new historical run was made to write this registration.
+
+**Hypothesis (H-D).** Cutting to a fixed half exposure at a lower volatility threshold reduces drawdown and tail loss by more than holding less exposure would. The second half of that sentence is the test. Over the backtest the shadow rule held 0.83 of full exposure on average and the plain scaler 0.96. A rule that holds less will usually show a lower drawdown, a lower ES99 and a lower vol-of-vol whether or not its timing is any good, so beating the plain scaler on those metrics is not enough.
+
+**Benchmarks.**
+
+1. The plain scaler (the live rule of registration 2).
+2. The **exposure-matched scaler**: c × the plain scaler's weight, capped at 1, where c is the shadow rule's mean held exposure divided by the plain scaler's, both over the forward window to date. It holds the same average exposure as the shadow rule before the cap binds, and differs only in when it holds it. c is known only after the fact, so this is a yardstick and not a tradeable rule, and its past daily returns are restated as c moves. It has not been run on history and will not be.
+
+**Forward record.** The first session is **4 January 2027**, whose return is earned on the weight decided at the close of 31 December 2026. Only sessions from that date count. If this registration is merged after the close of 31 December 2026, the start date must first be moved to a session that follows the merge. `reports/shadow.md` recomputes the record daily from committed closes.
+
+**Reviews.** At the last session of 2027, and if needed of 2028 and 2029. Figures printed between reviews are readings, not verdicts, and no decision is taken on them except the drawdown kill below.
+
+**Informative window.** A calm year cannot test a rule for turbulent ones. A review reaches a verdict only if, since the start date, the plain scaler's maximum drawdown has reached 10% and the shadow rule has held reduced exposure for at least 60 sessions. Otherwise the review is inconclusive and the track runs to the next one. If the 2029 review is still inconclusive, the track is closed as unresolved.
+
+**Success criteria (all five, over the whole forward window).**
+
+1. Maximum drawdown lower than the plain scaler's.
+2. ES99 lower than the plain scaler's.
+3. Vol-of-vol lower than the plain scaler's.
+4. Maximum drawdown lower than the exposure-matched scaler's.
+5. ES99 lower than the exposure-matched scaler's.
+
+A tie is a fail, as in registration 1. Sharpe, return, CER and turnover are reported and are not criteria.
+
+**Kill criteria.**
+
+1. At any session, drawdown from the running peak (the starting value included) above 20% × √max(1, months/12), tested against the cutoff in force on that session. A breach is permanent: the cutoff's later growth does not undo it.
+2. At an informative review, failure of any success criterion.
+
+A killed rule is closed, not re-tuned. Trying another depth or threshold is a new registration with a new start date.
+
+**Process readings, not kills.** Section 9 makes a breach of the volatility and turnover bands a process kill. That is not carried over, because this rule does not target volatility: at half exposure its realised volatility is half the index's, whatever that is. The following are printed and flagged only: realised volatility on reduced sessions against the rule's own target of 0.8 × σ_LR, band [0.75, 1.25], from 60 reduced sessions; and annual turnover against the registration 1 grid's highest value, 4.86. The published backtest ratio of 0.65 is measured against σ_LR; against the rule's own target it is about 0.81. The CUSUM is not run for this track.
+
+**What a pass would mean.** One year holds about three observations beyond the 99% quantile and usually one main drawdown, so passing is weak evidence and could easily be luck. A pass does not promote the rule. It allows the owner to consider a deeper cut as a choice of risk appetite, under a further registration, which is the position already taken in registration 2. A failure is more useful: it closes the best lead left in the grid.
+
+**Everything else** is unchanged from registrations 1 and 2.

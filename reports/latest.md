@@ -2,7 +2,7 @@
 
 Live rule (registration 2): min(1, σ_LR / trailing 21-day RV). Forward record from 2026-09-28.
 
-NDX 27,898; VXN 23.5; trailing 21d RV 41.7%; EWMA forecast 35.8%; HAR forecast 20.9%; long-run vol 25.4%.
+NDX 27,898; VXN 22.7; trailing 21d RV 41.7%; EWMA forecast 35.8%; HAR forecast 20.3%; long-run vol 25.4%.
 
 State: **HIGH volatility (exposure reduced)**  
 Live-rule weight: **0.608** (one month ago 0.711; registration-1 grid primary would be 0.708, sensitivity only)  

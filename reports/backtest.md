@@ -37,7 +37,7 @@ Sample 2011-01-03 onward on the Nasdaq-100 price index; cash earns the 3-month b
 | har-band-proportional-full | 15.4% | 19.7% | 0.75 | 36.7% | 4.45% | 0.079 | 5.0% | 0.99 | 1.30 | 1.35 |
 | har-band-proportional-shrunk | 14.3% | 18.1% | 0.74 | 34.4% | 4.02% | 0.064 | 5.2% | 0.95 | 2.92 | 0.98 |
 | har-band-fixed-full | 13.9% | 18.0% | 0.72 | 31.6% | 4.11% | 0.064 | 4.9% | 0.95 | 3.16 | 1.01 |
-| har-band-fixed-shrunk | 13.6% | 15.7% | 0.79 | 24.3% | 3.52% | 0.049 | 6.2% | 0.87 | 4.71 | 0.74 |
+| har-band-fixed-shrunk | 13.6% | 15.7% | 0.79 | 24.3% | 3.52% | 0.049 | 6.2% | 0.87 | 4.74 | 0.74 |
 | har-quintile-proportional-full | 15.4% | 19.7% | 0.75 | 36.7% | 4.45% | 0.079 | 5.0% | 0.99 | 1.30 | 1.35 |
 | har-quintile-proportional-shrunk | 14.2% | 18.3% | 0.73 | 35.0% | 4.06% | 0.065 | 5.0% | 0.96 | 2.87 | 1.04 |
 | har-quintile-fixed-full | 12.9% | 16.9% | 0.71 | 31.8% | 3.80% | 0.056 | 4.9% | 0.92 | 4.86 | 0.84 |
@@ -58,9 +58,9 @@ Sample 2011-01-03 onward on the Nasdaq-100 price index; cash earns the 3-month b
 | ewma-quintile-fixed-full | 13.5% | 20.0% | 0.60 | 39.3% | 4.51% | 0.069 | 2.0% | 0.91 | 3.30 | 0.98 |
 | ewma-quintile-fixed-shrunk | 13.5% | 20.0% | 0.60 | 39.3% | 4.51% | 0.069 | 2.0% | 0.91 | 3.30 | 0.98 |
 | har-band-proportional-full | 15.8% | 22.0% | 0.65 | 36.7% | 4.78% | 0.082 | 2.3% | 0.98 | 2.04 | 1.35 |
-| har-band-proportional-shrunk | 14.4% | 19.9% | 0.64 | 34.4% | 4.22% | 0.063 | 2.9% | 0.93 | 4.39 | 0.98 |
+| har-band-proportional-shrunk | 14.4% | 19.9% | 0.64 | 34.4% | 4.22% | 0.063 | 2.9% | 0.93 | 4.40 | 0.98 |
 | har-band-fixed-full | 14.1% | 19.6% | 0.63 | 31.6% | 4.33% | 0.063 | 2.8% | 0.92 | 5.03 | 1.00 |
-| har-band-fixed-shrunk | 13.7% | 16.6% | 0.70 | 24.3% | 3.73% | 0.051 | 4.7% | 0.80 | 6.65 | 0.73 |
+| har-band-fixed-shrunk | 13.7% | 16.6% | 0.70 | 24.3% | 3.73% | 0.051 | 4.7% | 0.80 | 6.70 | 0.73 |
 | har-quintile-proportional-full | 15.8% | 22.0% | 0.65 | 36.7% | 4.78% | 0.082 | 2.3% | 0.98 | 2.04 | 1.35 |
 | har-quintile-proportional-shrunk | 14.3% | 20.1% | 0.63 | 35.0% | 4.27% | 0.065 | 2.6% | 0.93 | 4.29 | 1.04 |
 | har-quintile-fixed-full | 12.8% | 18.2% | 0.60 | 31.8% | 4.12% | 0.058 | 2.7% | 0.87 | 6.81 | 0.85 |

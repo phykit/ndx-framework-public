@@ -47,7 +47,7 @@ state/override.json multiplier / reduce-only / no-trade, read before sizing
 
 ```bash
 pip install -r requirements.txt
-pytest -q                          # 36 tests on synthetic data, ~2 minutes
+pytest -q                          # 38 tests on synthetic data, ~2 minutes
 python -m ndx run --nav 150000     # fetch, forecast, backtest, premium test, reports
 python -m ndx run --offline        # cached data only
 python -m ndx premium              # the premium test alone

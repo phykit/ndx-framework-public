@@ -203,3 +203,86 @@ A killed rule is closed, not re-tuned. Trying another depth or threshold is a ne
 **What a pass would mean.** One year holds about three observations beyond the 99% quantile and usually one main drawdown, so passing is weak evidence and could easily be luck. A pass does not promote the rule. It allows the owner to consider a deeper cut as a choice of risk appetite, under a further registration, which is the position already taken in registration 2. A failure is more useful: it closes the best lead left in the grid.
 
 **Everything else** is unchanged from registrations 1 and 2.
+
+---
+
+# Registration 4 (drafted 22 December 2026): 2×2 test of a 10-month trend gate
+
+**Status.** This registration takes effect when it is merged to `main`. Until then it is a draft and any part of it may change. No trend-gate return, drawdown or signal has been computed on Nasdaq-100 data to write it. It is a one-off historical test. It does not change registrations 2 or 3: the live rule, both forward records, their monitoring and `state/target.json` are as before.
+
+**Question (H-E).** Does moving to cash when the index is below its 10-month average reduce drawdown by more than the volatility scaler already does, and by more than simply holding less? The mechanism is the slow bear market: prices grind down for a year or more without volatility staying far above its long-run level, so the scaler stays close to fully invested.
+
+**Prior.** Modest. Faber reports the 10-month rule halving the S&P 500's maximum drawdown over 1901 to 2012, in sample. Zakamulin's out-of-sample tests find reported timing performance highly overstated, with many false signals and an advantage mainly in bear markets ([2014](https://ideas.repec.org/a/pal/assmgt/v15y2014i4d10.1057_jam.2014.25.html), [2015](https://papers.ssrn.com/abstract=2677212)). Huang, Li, Wang and Zhou find little evidence of time-series momentum asset by asset ([2020](https://alphaarchitect.com/2020/03/30/an-empirical-challenge-for-trend-following/)). Volatility scaling itself adds some time-series momentum ([Harvey et al. 2018](https://people.duke.edu/~charvey/Research/Published_Papers/P135_The_impact_of.pdf)), so the two rules overlap. The expected outcome is a fail.
+
+**Trend gate.** At the last session of each calendar month, g = 1 if the NDX close is above the mean of the last ten month-end closes, that close included; otherwise g = 0. A tie is 0. The state is held from the next session to the last session of the following month. When g = 0 the whole position is in bills. There is one lookback, one rebalance day and one depth. Other lookbacks, daily checks, partial cuts and the Daniel-Moskowitz bear state are not run, before or after the result.
+
+**The 2×2.**
+
+| | Gate off | Gate on |
+|---|---|---|
+| **Scaler off** | Buy-and-hold: 1 | Gate only: g |
+| **Scaler on** | Plain scaler (live rule): min(1, σ_LR / RV21) | **Primary:** g × min(1, σ_LR / RV21) |
+
+The scaler is evaluated daily and the gate monthly. Accounting and costs are those of section 4. The verdict rests on the primary against the plain scaler. The gate-only cell and the interaction, (primary − plain scaler) − (gate only − buy-and-hold) in maximum drawdown and ES99, are reported and cannot rescue a fail.
+
+**Exposure-matched scaler.** As in registration 3: c × the plain scaler's weight, where c is the primary's mean held exposure divided by the plain scaler's over the same window. Here c is at most 1, so average exposure matches exactly. It is a yardstick and not a tradeable rule.
+
+**Windows.** Both use the cached data in commit `950894c`, ending 18 December 2026. Later sessions are not added.
+
+| Window | Evaluated | History used for σ_LR | Status |
+|---|---|---|---|
+| A | 2 January 1996 to 31 December 2010 | from 2 January 1986 | No rule has been evaluated on it in this repository. Not blind: the 2000 to 2002 and 2008 bear markets are common knowledge, and published trend results cover them |
+| B | 3 January 2011 to 18 December 2026 | from 2 February 2001, so the scaler is exactly the live rule | Opened. The scaler, buy-and-hold and 16 grid variants have been published on it since 27 September 2026. The gate has not been run on it |
+
+Window A is a departure from section 2, which fixed the sample for registration 1. It is added because `PROFITABLE_MODEL_BUILDING.md` places the case the gate is meant for in 2000 to 2002 and says 2022 was not one. A test on window B alone might contain no example of what it is testing. Window A is a price index with no futures equivalent for most of its length, and the 1.0 bp cost is optimistic for it; results at 10 bp are reported beside it. Its σ_LR includes the 1987 crash, which raises the scaler's threshold in the 1990s.
+
+**Pass criteria. All must hold; a tie is a fail.**
+
+In window A and in window B separately, the primary has:
+
+1. a lower maximum drawdown than the plain scaler;
+2. a lower ES99 than the plain scaler;
+3. a lower maximum drawdown than the exposure-matched scaler;
+4. an annualised return no more than 1.0 percentage point below the exposure-matched scaler's.
+
+Across both windows:
+
+5. a bootstrap p-value of at most 0.05 for T, the average over the two windows of log(primary maximum drawdown / exposure-matched maximum drawdown).
+
+**Bootstrap for criterion 5.** For each window, the daily NDX and bill returns, σ_LR history included, are resampled together with the stationary block bootstrap (mean block 21 days, 2,000 draws, seed 20260927). The windows are resampled independently. The gate, the scaler, c and the drawdowns are recomputed on every resampled path, on the original calendar. The p-value is (1 + the number of draws with T at or below the observed T) / 2,001. Resampling keeps the average return and most short-run volatility clustering and breaks up trends longer than about a month, so it asks whether the gate did better than it would without long trends. Rotating the observed signal in time was considered and rejected: a gate that sells after falls lowers drawdown somewhat even when prices have no trend, and rotation would credit that to timing.
+
+**How often these criteria pass by luck.** Checked on simulated prices only, 1,000 histories per row, by `tools/reg4_calibration.py`, which reads no market data. The no-trend prices have a constant drift. The bear-market prices add 15-month bears at −40% a year, about one every eight years.
+
+| Criteria | Pass with no trend | Pass with slow bears |
+|---|---|---|
+| Lower maximum drawdown and ES99 than the scaler, window B only | 78% | 91% |
+| Criteria 1 to 3, both windows | 18% | 57% |
+| **All five** | **8%** | **46%** |
+
+- The simplest form of the test, drawdown and ES against the scaler, passes about four times in five when there is nothing to find. That is why criteria 3 to 5 exist.
+- Criterion 2 was met in every simulated history. It is kept as a guard against harm and carries no evidence.
+- ES99 against the exposure-matched scaler, used in registration 3, is **not** a criterion here. An all-or-nothing gate leaves most sessions at the scaler's full weight, so it lost that comparison in at least 99% of simulated windows, with or without bears. It is reported.
+- The bootstrap alone rejects 13% of the time at a nominal 5% in the no-trend world, because 21-day blocks do not preserve all volatility persistence. Read its p-value as optimistic.
+- Even with a real effect of the size simulated, the test fails more often than it passes. A fail is not proof that the gate does nothing.
+
+These rates depend on the simulated prices and are a guide, not an estimate for the Nasdaq-100.
+
+**Trial count.** The 16 grid variants were run under two grid versions, giving 32 trials, and the plain scaler is one more. This test adds two rules, gate only and the primary, so N = 35 on window B. On window A this repository's count is 2, but the lookback comes from a literature that searched many. DSR on the primary's active return over the plain scaler is reported at N = 35 for window B, with trial dispersion taken from the 16 current grid variants and the two new rules. It is not a criterion. Both new rules are appended to `TRIAL_LOG.csv` for each window, under their own grid version, before the result is discussed.
+
+**Also reported, not criteria.** For all four cells and the matched scaler, per window: return, volatility, Sharpe, CER (γ = 5), vol-of-vol, mean exposure, turnover, number of gate switches, share of months out, and bootstrap intervals for the maximum-drawdown and ES99 differences. Drawdowns are also shown for the 2000 to 2002, 2007 to 2009, 2020 and 2022 falls, as description only: with about four episodes, no claim is made from any one of them.
+
+**What a historical pass can and cannot show.**
+
+- It can show that the gate would have cut the main drawdowns of two separate periods by more than holding less would have, at a limited cost in return.
+- It cannot be out-of-sample evidence. Window B has been open since September, the outcome of window A's bear markets is known to everyone, and the idea was picked up knowing both.
+- It rests on a handful of bear markets. Thirty years of daily data do not change that.
+- It cannot show that returns can be predicted.
+
+**What follows.**
+
+- **Pass:** the gate becomes eligible for a forward shadow track, under a further registration with its own start date and criteria. The live rule does not change.
+- **Fail, including a pass in one window only:** the trend gate is closed. Another lookback, depth or signal is not tried on this history.
+
+**Running it.** After the merge, the test is written as its own command, outside the daily run, and checked on synthetic data. That code is committed before it first touches market data. It is then run once and the result published in `reports/trendgate.md` and `DECISIONS.md`, whatever it is. A rerun is allowed only for a coding or data defect, with both results published.
+
+**Everything else** is unchanged from registrations 1 to 3.

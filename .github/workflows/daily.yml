@@ -70,3 +70,6 @@ jobs:
         run: |
           echo "Data gate or pipeline failure; see reports/latest.md"
           exit 1
+      - name: Fail the job on a new alert (already committed above)
+        if: steps.run.outcome == 'success'
+        run: python -m ndx alerts

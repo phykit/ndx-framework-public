@@ -8,6 +8,9 @@ python -m ndx run [--offline] [--nav 150000] [--no-backtest]
 python -m ndx premium [--offline]
     The Nasdaq-100 variance-premium test only.
 
+python -m ndx alerts
+    Exit 1 if the last run raised a new alert (used by the daily job).
+
 python -m ndx trial-log
     Append the current grid's results to docs/TRIAL_LOG.csv (also done by run).
 """
@@ -22,7 +25,7 @@ import sys
 
 import pandas as pd
 
-from . import backtest, config as C, data, lega, legb, monitor, premium, report, shadow, volforecast
+from . import alerts, backtest, config as C, data, lega, legb, monitor, premium, report, shadow, volforecast
 
 log = logging.getLogger("ndx")
 STATE = C.ROOT / "state"
@@ -116,10 +119,14 @@ def run(offline: bool, nav: float, do_backtest: bool = True) -> int:
         live = live_record(panel, weights)
         report.write_live(live)
     try:
-        shadow.write_report(shadow.record(panel, weights, f))
+        sh = shadow.record(panel, weights, f)
+        shadow.write_report(sh)
     except Exception as e:  # noqa: BLE001  (the shadow track must never stop the live rule)
         log.warning("shadow track failed: %s", e)
-        shadow.write_report({"error": str(e)})
+        sh = {"error": str(e)}
+        shadow.write_report(sh)
+    if not problems:      # on bad data the job already fails; keep the last good alert state
+        alerts.update(STATE / "alerts.json", alerts.conditions(live, sh))
     st["override"] = override
     st["data_gate_problems"] = problems
     st["effective_target_contracts"] = 0 if override.get("no_trade") else round(st["contracts"] * float(override.get("multiplier", 1.0)))
@@ -166,7 +173,10 @@ def main(argv=None) -> int:
     r.add_argument("--no-backtest", action="store_true")
     p = sub.add_parser("premium")
     p.add_argument("--offline", action="store_true")
+    sub.add_parser("alerts")
     a = ap.parse_args(argv)
+    if a.cmd == "alerts":
+        return alerts.check(STATE / "alerts.json")
     if a.cmd == "run":
         return run(a.offline, a.nav, not a.no_backtest)
     panel = data.load_panel(offline=a.offline).loc[C.SAMPLE_START:]

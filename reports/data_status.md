@@ -14,7 +14,7 @@
 | vix | fred-api | 9342 | 2026-12-18 |
 | vix3m | fred-api | 4791 | 2026-12-18 |
 | vix3m_cboe | cboe | 4341 | 2026-12-21 |
-| vix_cboe | cboe | 9341 | 2026-12-18 |
+| vix_cboe | cboe | 9342 | 2026-12-21 |
 | volq | cache | 1813 | 2026-12-15 |
 | vxn | fred-api | 6509 | 2026-12-18 |
 | vxn_cboe | cboe | 4347 | 2026-12-21 |

@@ -1,0 +1,373 @@
+{
+ "windows": {
+  "A": {
+   "window": {
+    "history": "1986-01-02",
+    "start": "1996-01-02",
+    "end": "2010-12-31"
+   },
+   "sessions": 3780,
+   "metrics": {
+    "buy-hold": {
+     "n_days": 3780,
+     "ann_return": 0.09379442069737753,
+     "ann_vol": 0.33435562919336786,
+     "sharpe": 0.3418811113318625,
+     "max_dd": 0.8290585785224713,
+     "es99_daily": 0.06996100330732151,
+     "vol_of_vol": 0.15921292003668114,
+     "worst_day": -0.10519564544859751,
+     "worst_month": -0.26406064732534174,
+     "calmar": 0.11313364715981317,
+     "cer_gamma5": -0.1651751959905563,
+     "skew_monthly": -0.24909707197499806,
+     "kurt_monthly": 3.5273946850401776,
+     "avg_exposure": 1.0,
+     "turnover_per_year": 0.0
+    },
+    "gate-only": {
+     "n_days": 3780,
+     "ann_return": 0.14705155902202938,
+     "ann_vol": 0.22305424507748386,
+     "sharpe": 0.5876640200439065,
+     "max_dd": 0.3573865333086428,
+     "es99_daily": 0.053178698694318266,
+     "vol_of_vol": 0.14317468234520245,
+     "worst_day": -0.09867475178650478,
+     "worst_month": -0.17212849236421945,
+     "calmar": 0.4114636264009257,
+     "cer_gamma5": 0.006687207344703364,
+     "skew_monthly": 0.5148277813290687,
+     "kurt_monthly": 5.409630473119662,
+     "avg_exposure": 0.6685185185185185,
+     "turnover_per_year": 1.7333333333333334
+    },
+    "scaler": {
+     "n_days": 3780,
+     "ann_return": 0.10080550514430064,
+     "ann_vol": 0.23756400444214384,
+     "sharpe": 0.39238282558692045,
+     "max_dd": 0.661818160857918,
+     "es99_daily": 0.04300348090166402,
+     "vol_of_vol": 0.06966857787927962,
+     "worst_day": -0.0783859532184281,
+     "worst_month": -0.15068785300138576,
+     "calmar": 0.15231601534419362,
+     "cer_gamma5": -0.04787544785210768,
+     "skew_monthly": -0.12575168093434197,
+     "kurt_monthly": 2.78407750665331,
+     "avg_exposure": 0.8478366157751364,
+     "turnover_per_year": 2.724368742466508
+    },
+    "gate-scaler": {
+     "n_days": 3780,
+     "ann_return": 0.12387672840507635,
+     "ann_vol": 0.17753628385949605,
+     "sharpe": 0.5719001953353374,
+     "max_dd": 0.26647239108773146,
+     "es99_daily": 0.037748425403992016,
+     "vol_of_vol": 0.10370954344865875,
+     "worst_day": -0.07427144348842314,
+     "worst_month": -0.11733848702578253,
+     "calmar": 0.4648764095200094,
+     "cer_gamma5": 0.02272753301227641,
+     "skew_monthly": 0.3993750702045076,
+     "kurt_monthly": 4.414573580382888,
+     "avg_exposure": 0.5969375868390536,
+     "turnover_per_year": 3.103837439355547
+    },
+    "matched": {
+     "n_days": 3780,
+     "ann_return": 0.08620658549745164,
+     "ann_vol": 0.16726327182612313,
+     "sharpe": 0.39238282558692056,
+     "max_dd": 0.509873931940555,
+     "es99_daily": 0.030245431830801802,
+     "vol_of_vol": 0.04905149476709176,
+     "worst_day": -0.05517804117869069,
+     "worst_month": -0.10695672884289531,
+     "calmar": 0.16907431444740395,
+     "cer_gamma5": -0.004311641869184063,
+     "skew_monthly": -0.16450487403115197,
+     "kurt_monthly": 2.7994489400109153,
+     "avg_exposure": 0.5969375868390536,
+     "turnover_per_year": 1.9181503517642682
+    }
+   },
+   "criteria": {
+    "1. Max drawdown lower than the plain scaler": true,
+    "2. ES99 lower than the plain scaler": true,
+    "3. Max drawdown lower than the matched scaler": true,
+    "4. Return no more than 1.0 pp below the matched scaler": true
+   },
+   "interaction": {
+    "max_dd": 0.07632627544364201,
+    "es99_daily": 0.011527249115331241
+   },
+   "t": -0.6488928628185291,
+   "p_window": 0.004997501249375313,
+   "diffs": {
+    "max_dd vs scaler": {
+     "diff": -0.39534576977018654,
+     "ci_lo": -0.3869460749889836,
+     "ci_hi": 0.02838341606732358,
+     "p_lt_zero": 0.0545,
+     "p_gt_zero": 0.9455
+    },
+    "es99 vs scaler": {
+     "diff": -0.005255055497672002,
+     "ci_lo": -0.00961062085855178,
+     "ci_hi": -0.002032106747620235,
+     "p_lt_zero": 0.0,
+     "p_gt_zero": 1.0
+    },
+    "max_dd vs matched": {
+     "diff": -0.2434015408528235,
+     "ci_lo": -0.23116844750610946,
+     "ci_hi": 0.13762057884531437,
+     "p_lt_zero": 0.371,
+     "p_gt_zero": 0.629
+    },
+    "es99 vs matched": {
+     "diff": 0.0075029935731902135,
+     "ci_lo": 0.004132468873417155,
+     "ci_hi": 0.010314449629397109,
+     "p_lt_zero": 0.9995,
+     "p_gt_zero": 0.0005
+    }
+   },
+   "c": 0.7040714870438831,
+   "switches": 26,
+   "months": 180,
+   "months_out": 0.3333333333333333,
+   "at_10bp": {
+    "criteria": {
+     "1. Max drawdown lower than the plain scaler": true,
+     "2. ES99 lower than the plain scaler": true,
+     "3. Max drawdown lower than the matched scaler": true,
+     "4. Return no more than 1.0 pp below the matched scaler": true
+    },
+    "ann_return": {
+     "buy-hold": 0.09379442069737753,
+     "gate-only": 0.14524861360304508,
+     "scaler": 0.09810872434987017,
+     "gate-scaler": 0.12073534509790118,
+     "matched": 0.08433289681298839
+    },
+    "max_dd": {
+     "buy-hold": 0.8290585785224713,
+     "gate-only": 0.35738653330864334,
+     "scaler": 0.6654340978648852,
+     "gate-scaler": 0.2694050420411668,
+     "matched": 0.5135691413323689
+    }
+   },
+   "episodes": {
+    "2000 to 2002": {
+     "buy-hold": 0.8290585785224717,
+     "gate-only": 0.35738653330864345,
+     "scaler": 0.6618181608579197,
+     "gate-scaler": 0.1679404464370542,
+     "matched": 0.5098739319405539
+    },
+    "2007 to 2009": {
+     "buy-hold": 0.5371599204927295,
+     "gate-only": 0.26519239471783296,
+     "scaler": 0.4449434610692211,
+     "gate-scaler": 0.2664723910877316,
+     "matched": 0.32793538064717265
+    }
+   }
+  },
+  "B": {
+   "window": {
+    "history": "2001-02-02",
+    "start": "2011-02-11",
+    "end": "2026-12-18"
+   },
+   "sessions": 3988,
+   "metrics": {
+    "buy-hold": {
+     "n_days": 3988,
+     "ann_return": 0.16835137232282404,
+     "ann_vol": 0.21202042360306872,
+     "sharpe": 0.7639394128336757,
+     "max_dd": 0.35577328998763025,
+     "es99_daily": 0.04978166516119868,
+     "vol_of_vol": 0.10090595448962092,
+     "worst_day": -0.12193303850587024,
+     "worst_month": -0.1336992886551599,
+     "calmar": 0.4731984582897648,
+     "cer_gamma5": 0.0495855602305634,
+     "skew_monthly": -0.0868213222282671,
+     "kurt_monthly": 3.2291046922680273,
+     "avg_exposure": 1.0,
+     "turnover_per_year": 0.0
+    },
+    "gate-only": {
+     "n_days": 3988,
+     "ann_return": 0.12140939208318913,
+     "ann_vol": 0.17633577543740128,
+     "sharpe": 0.6467357306393814,
+     "max_dd": 0.28034158051784475,
+     "es99_daily": 0.045903642446475657,
+     "vol_of_vol": 0.09957710488312256,
+     "worst_day": -0.12193303850587024,
+     "worst_month": -0.08670543418494336,
+     "calmar": 0.4330766483477858,
+     "cer_gamma5": 0.03630473974309538,
+     "skew_monthly": -0.06724440765792487,
+     "kurt_monthly": 3.2889889618256394,
+     "avg_exposure": 0.8194583751253761,
+     "turnover_per_year": 1.7061183550651955
+    },
+    "scaler": {
+     "n_days": 3988,
+     "ann_return": 0.1600200924273243,
+     "ann_vol": 0.18824380092865414,
+     "sharpe": 0.7971247149325364,
+     "max_dd": 0.3259985717106181,
+     "es99_daily": 0.04258211575320442,
+     "vol_of_vol": 0.07119592066668246,
+     "worst_day": -0.06357944982306049,
+     "worst_month": -0.12151053932677236,
+     "calmar": 0.490861329813956,
+     "cer_gamma5": 0.061460391504367454,
+     "skew_monthly": -0.12123536418346953,
+     "kurt_monthly": 3.029964254813183,
+     "avg_exposure": 0.964499687081578,
+     "turnover_per_year": 1.0664479229340873
+    },
+    "gate-scaler": {
+     "n_days": 3988,
+     "ann_return": 0.11933290393495932,
+     "ann_vol": 0.16187366115018148,
+     "sharpe": 0.6778181394833829,
+     "max_dd": 0.24573821685379527,
+     "es99_daily": 0.04032573668976086,
+     "vol_of_vol": 0.08110393872781473,
+     "worst_day": -0.06357944982306049,
+     "worst_month": -0.09044351427973263,
+     "calmar": 0.48560987160559477,
+     "cer_gamma5": 0.0442102864953513,
+     "skew_monthly": -0.0770259151555515,
+     "kurt_monthly": 3.279573579534885,
+     "avg_exposure": 0.8074280024724025,
+     "turnover_per_year": 1.9804794615192154
+    },
+    "matched": {
+     "n_days": 3988,
+     "ann_return": 0.13806403015034352,
+     "ann_vol": 0.15758927633464298,
+     "sharpe": 0.7971247149325362,
+     "max_dd": 0.2750759575060293,
+     "es99_daily": 0.035636627988203974,
+     "vol_of_vol": 0.05960148266827081,
+     "worst_day": -0.05319949487050289,
+     "worst_month": -0.10220343265855081,
+     "calmar": 0.5019123859536773,
+     "cer_gamma5": 0.06352771437285161,
+     "skew_monthly": -0.13484444102457505,
+     "kurt_monthly": 3.0351917326757434,
+     "avg_exposure": 0.8074280024724027,
+     "turnover_per_year": 0.8927736604674313
+    }
+   },
+   "criteria": {
+    "1. Max drawdown lower than the plain scaler": true,
+    "2. ES99 lower than the plain scaler": true,
+    "3. Max drawdown lower than the matched scaler": true,
+    "4. Return no more than 1.0 pp below the matched scaler": false
+   },
+   "interaction": {
+    "max_dd": -0.004828645387037311,
+    "es99_daily": 0.0016216436512794669
+   },
+   "t": -0.11278045845858725,
+   "p_window": 0.1714142928535732,
+   "diffs": {
+    "max_dd vs scaler": {
+     "diff": -0.08026035485682281,
+     "ci_lo": -0.15641257543484335,
+     "ci_hi": 0.0756415208889453,
+     "p_lt_zero": 0.29,
+     "p_gt_zero": 0.7125
+    },
+    "es99 vs scaler": {
+     "diff": -0.0022563790634435588,
+     "ci_lo": -0.005254373047818713,
+     "ci_hi": -0.00019336105159062565,
+     "p_lt_zero": 0.009,
+     "p_gt_zero": 0.9925
+    },
+    "max_dd vs matched": {
+     "diff": -0.029337740652234046,
+     "ci_lo": -0.09808843929468646,
+     "ci_hi": 0.12497045097774374,
+     "p_lt_zero": 0.65,
+     "p_gt_zero": 0.35
+    },
+    "es99 vs matched": {
+     "diff": 0.004689108701556886,
+     "ci_lo": 0.0016081145806341596,
+     "ci_hi": 0.006869215066842772,
+     "p_lt_zero": 0.999,
+     "p_gt_zero": 0.001
+    }
+   },
+   "c": 0.837146982302867,
+   "switches": 27,
+   "months": 190,
+   "months_out": 0.18421052631578946,
+   "at_10bp": {
+    "criteria": {
+     "1. Max drawdown lower than the plain scaler": true,
+     "2. ES99 lower than the plain scaler": true,
+     "3. Max drawdown lower than the matched scaler": true,
+     "4. Return no more than 1.0 pp below the matched scaler": false
+    },
+    "ann_return": {
+     "buy-hold": 0.16835137232282404,
+     "gate-only": 0.11969557778494044,
+     "scaler": 0.15890555434992737,
+     "gate-scaler": 0.11734449366008204,
+     "matched": 0.13714891609538138
+    },
+    "max_dd": {
+     "buy-hold": 0.35577328998763025,
+     "gate-only": 0.28034158051784464,
+     "scaler": 0.3292923786895452,
+     "gate-scaler": 0.2497970057154807,
+     "matched": 0.27804208303917366
+    }
+   },
+   "episodes": {
+    "2020": {
+     "buy-hold": 0.2803415805178444,
+     "gate-only": 0.2803415805178444,
+     "scaler": 0.19436352084937025,
+     "gate-scaler": 0.19436352084937025,
+     "matched": 0.1643340620338224
+    },
+    "2022": {
+     "buy-hold": 0.35296431180205734,
+     "gate-only": 0.15142925767362658,
+     "scaler": 0.3228910695627266,
+     "gate-scaler": 0.15142925767362658,
+     "matched": 0.27259707074314665
+    }
+   }
+  }
+ },
+ "T": -0.38083666063855814,
+ "T_boot_median": 0.179090376047074,
+ "p": 0.0074962518740629685,
+ "n_boot": 2000,
+ "passed": false,
+ "dsr": {
+  "active_sharpe": -0.40271889441034153,
+  "n_trials": 35,
+  "n_months": 191,
+  "dsr": 0.0006550074829451572
+ }
+}

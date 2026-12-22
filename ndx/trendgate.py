@@ -35,7 +35,9 @@ ALPHA = 0.05                        # criterion 5
 N_TRIALS_B = 35                     # 16 grid variants x 2 versions, plain scaler, 2 new rules
 WINDOWS = {
     "A": dict(history="1986-01-02", start="1996-01-02", end="2010-12-31"),
-    "B": dict(history=C.SAMPLE_START, start=C.EVAL_START, end=DATA_END),
+    # Registered as 3 January 2011, but the live rule has no weight until the close of
+    # 10 February 2011 (ten years of history from 2 February 2001). See DECISIONS.md.
+    "B": dict(history=C.SAMPLE_START, start="2011-02-11", end=DATA_END),
 }
 EPISODES = {"2000 to 2002": ("2000-01-01", "2002-12-31"), "2007 to 2009": ("2007-01-01", "2009-12-31"),
             "2020": ("2020-01-01", "2020-12-31"), "2022": ("2022-01-01", "2022-12-31")}

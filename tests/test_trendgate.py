@@ -27,7 +27,7 @@ def result(world):
 def test_registered_constants():
     assert (G.LOOKBACK, G.RETURN_FLOOR, G.ALPHA, C.BOOTSTRAP_BLOCK, C.BOOTSTRAP_N, C.SEED) == (10, 0.01, 0.05, 21, 2000, 20260927)
     assert G.WINDOWS["A"] == dict(history="1986-01-02", start="1996-01-02", end="2010-12-31")
-    assert G.WINDOWS["B"] == dict(history="2001-02-02", start="2011-01-03", end="2026-12-18")
+    assert G.WINDOWS["B"] == dict(history="2001-02-02", start="2011-02-11", end="2026-12-18")
 
 
 def test_gate_matches_a_plain_monthly_calculation(world):

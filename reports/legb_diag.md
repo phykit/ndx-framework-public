@@ -2,14 +2,7 @@
 
 ```
 {
- "tables": [
-  {
-   "Tables_in_options": "option_chain"
-  },
-  {
-   "Tables_in_options": "volatility_history"
-  }
- ],
+ "tables": "error: GET failed: https://www.dolthub.com/api/v1alpha1/post-no-preference/options/master?q=SHOW%20TABLES: HTTPSConnectionPool(host='www.dolthub.com', port=443): Read timed out. (read timeout=40)",
  "min_date": "error: GET failed: https://www.dolthub.com/api/v1alpha1/post-no-preference/options/master?q=SELECT%20MIN%28%60date%60%29%20AS%20min_date%20FROM%20option_chain: HTTPSConnectionPool(host='www.dolthub.com', port=443): Read timed out. (read timeout=40)",
  "max_date": "error: GET failed: https://www.dolthub.com/api/v1alpha1/post-no-preference/options/master?q=SELECT%20MAX%28%60date%60%29%20AS%20max_date%20FROM%20option_chain: HTTPSConnectionPool(host='www.dolthub.com', port=443): Read timed out. (read timeout=40)",
  "symbols_on_sample_date": "error: GET failed: https://www.dolthub.com/api/v1alpha1/post-no-preference/options/master?q=SELECT%20DISTINCT%20act_symbol%20FROM%20option_chain%20WHERE%20%60date%60%20%3D%20%272022-12-19%27%20LIMIT%2060: HTTPSConnectionPool(host='www.dolthub.com', port=443): Read timed out. (read timeout=40)",

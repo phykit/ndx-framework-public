@@ -133,6 +133,7 @@ PREMIUM = dict(
 )
 
 # ------------------------------------------------------------ monitoring
+ALERT_DD_SHARE = 0.9           # early warning at 90% of the drawdown cutoff (alert only)
 MONITOR = dict(
     cusum_k=0.25,              # Philips et al.: midpoint of IR 0.5 and 0
     cusum_h=23.59,             # their threshold (monthly, standardised)

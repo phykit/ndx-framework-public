@@ -36,6 +36,7 @@ ndx/stats.py        block bootstrap, PSR/MinTRL/DSR, effective trials, CSCV, CUS
 ndx/premium.py      Carr-Wu premium test and the switch test
 ndx/legb.py         leg B: chain loader, cycle builder, put-write simulator with sizing variants, evaluation
 ndx/shadow.py       registration 3: the fixed-depth shadow track, its benchmarks and review verdict
+ndx/alerts.py       fails the daily job once when a kill rule, CUSUM alarm or band breach first appears
 ndx/monitor.py      live monitoring (CUSUM, drawdown cutoff, process bands)
 ndx/report.py       markdown, JSON and charts
 state/override.json multiplier / reduce-only / no-trade, read before sizing
@@ -47,7 +48,7 @@ state/override.json multiplier / reduce-only / no-trade, read before sizing
 
 ```bash
 pip install -r requirements.txt
-pytest -q                          # 38 tests on synthetic data, ~2 minutes
+pytest -q                          # 45 tests on synthetic data, ~2 minutes
 python -m ndx run --nav 150000     # fetch, forecast, backtest, premium test, reports
 python -m ndx run --offline        # cached data only
 python -m ndx premium              # the premium test alone

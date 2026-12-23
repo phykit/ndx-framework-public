@@ -4,4 +4,4 @@ Tracking only: this rule is never sized and does not affect the live rule or `st
 
 Status: **NOT STARTED**. No forward sessions yet.
 
-At the close of 2026-12-21: shadow weight 0.500, live rule 0.608.
+At the close of 2026-12-22: shadow weight 0.500, live rule 0.688.
